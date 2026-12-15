@@ -233,6 +233,7 @@ body:not(.read) #find{top:52px} /* below the formatting toolbar */
 .menu .mh{padding:4px 10px 2px;font-size:11px;font-weight:600;color:var(--mute)}
 dialog{width:min(360px,calc(100vw - 32px));padding:20px;border:0;border-radius:12px;background:var(--raised);color:var(--fg);box-shadow:var(--shadow)}
 dialog::backdrop{background:#0000004d}
+#copies{width:min(660px,90vw)}#copyList{width:100%}#copyPreview{white-space:pre-wrap;overflow:auto;max-height:45vh;min-height:120px}#copies .row{flex-wrap:wrap}
 #ask h3{margin:0 0 6px;font-size:14px;font-weight:600}#ask p{margin:0 0 18px;color:var(--mute);line-height:1.5}
 dialog .row{display:flex;gap:8px;justify-content:flex-end}dialog .row button{min-width:84px}
 #drop{display:none;position:fixed;inset:8px;border:2px dashed var(--accent);border-radius:12px;background:var(--accent-soft);z-index:200;pointer-events:none}
@@ -348,7 +349,7 @@ body>#sheets{display:none}
       </main>
     </div>
 
-    <footer id="status"><button id="saveState">Unsaved changes</button><span id="path" title="Click to copy path"></span><span id="stats"></span></footer>
+    <footer id="status"><span id="storageWarning" role="alert" hidden>Recovery storage unavailable</span><button id="saveState">Unsaved changes</button><span id="path" title="Click to copy path"></span><span id="stats"></span></footer>
   </div>
 
   <aside id="settings" class="side" aria-label="Settings">
@@ -394,6 +395,9 @@ body>#sheets{display:none}
 
       <h3>Editor</h3>
       <label class="toggle"><span>Outline<small>Table of contents beside the editor</small></span><input type="checkbox" class="switch" data-k="outline"></label>
+      <label class="toggle"><span>Interactive reading<small>Allow task changes in View</small></span><input type="checkbox" class="switch" data-k="interactive"></label>
+      <label class="field"><span class="fl">History</span><select data-k="historyDays"><option value="0">Off (clear history)</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>
+      <button id="history">Previous versions</button> <button id="drafts">Recovery drafts</button>
       <label class="field"><span class="fl">Auto-save</span><select data-k="autosave"><option value="0">Off</option><option value="2">2 s after typing</option><option value="10">10 s after typing</option><option value="30">30 s after typing</option></select></label>
       <label class="field"><span class="fl">Date format</span><select data-k="date-format"><option value="YYYY-MM-DD">2026-09-30</option><option value="DD/MM/YYYY">30/09/2026</option><option value="MM/DD/YYYY">09/30/2026</option><option value="DD.MM.YYYY">30.09.2026</option><option value="D MMM YYYY">30 Sep 2026</option><option value="MMM D, YYYY">Sep 30, 2026</option><option value="MMMM D, YYYY">September 30, 2026</option><option value="dddd, MMMM D, YYYY">Wednesday, September 30, 2026</option></select></label>
       <label class="field"><span class="fl">Save pasted images to</span><select data-k="assets"><option value="assets">./assets folder</option><option value="images">./images folder</option></select></label>
@@ -413,6 +417,10 @@ body>#sheets{display:none}
 <div class="menu" id="ctx" role="menu"></div>
 <div class="menu" id="sub" role="menu"></div>
 <div class="menu" id="slash" role="listbox" aria-label="Insert block"></div>
+<dialog id="copies" aria-labelledby="copyTitle">
+<h3 id="copyTitle"></h3><select id="copyList" aria-label="Saved copies"></select>
+<pre id="copyPreview"></pre><form method="dialog" class="row">
+<button type="button" id="discardCopy">Delete draft</button><button type="button" id="restoreCopy">Open as copy</button><button autofocus>Close</button></form></dialog>
 <dialog id="ask"><form method="dialog"><h3></h3><p></p><div class="row"></div></form></dialog>
 <div id="drop"></div>
 <dialog id="xp" aria-labelledby="xpTitle">
@@ -460,7 +468,7 @@ const QL = window.QL_MODE === true;  // set by the Quick Look extension
 const FRESH = window.FRESH === true; // set for windows opened after the first: start with an empty tab
 const CDN = 'vditor';                // bundled locally: works offline and in Quick Look
 const store = {get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}}};
-const DEFAULTS = {size: 16, lh: 1.6, width: 760, 'code-size': 14, tab: 4, margin: 18, autosave: '0', 'date-format': 'YYYY-MM-DD', align: 'center', 'code-colors': 'github', font: '-apple-system,system-ui,sans-serif',
+const DEFAULTS = {historyDays: 30, size: 16, lh: 1.6, width: 760, 'code-size': 14, tab: 4, margin: 18, autosave: '0', 'date-format': 'YYYY-MM-DD', align: 'center', 'code-colors': 'github', font: '-apple-system,system-ui,sans-serif',
   paper: 'a4', orient: 'portrait', xsize: 11, xlh: 1.5, numbers: 'none'}; // the last row: PDF export
 const opt = k => store.get('set-' + k) ?? String(DEFAULTS[k] ?? '');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -536,7 +544,7 @@ async function renderView(){
   applyCodeTheme();
   await themeCss();
   return new Promise(after => Vditor.preview($('#doc'), T().value, {cdn: CDN, mode: dark() ? 'dark' : 'light', theme: theme(), hljs: hlOpts(), markdown: markdown(), math: {engine: 'KaTeX'}, lang: 'en_US', after: () => {
-    if (!QL) for (const b of $('#doc').querySelectorAll('li.vditor-task > input')) b.disabled = false; // tickable, see the change handler
+    for (const b of $('#doc').querySelectorAll('li.vditor-task > input')) b.disabled = QL || opt('interactive') !== 'true';
     after();
   }}));
 }
@@ -643,6 +651,7 @@ const tidyTasks = md => eachTask(md, l => l.replace(TASK, (_, a, x) => `${a}${x.
 const editorMd = () => tidyTasks(editor.getValue());
 // View mode: ticking a box writes it back to the file (MarkText behaviour)
 $('#doc').addEventListener('change', e => {
+  if (QL || opt('interactive') !== 'true') return;
   const boxes = [...$('#doc').querySelectorAll('li.vditor-task > input[type=checkbox]')], i = boxes.indexOf(e.target);
   if (i < 0) return;
   e.target.closest('li').classList.toggle('vditor-task--done', e.target.checked);
@@ -652,6 +661,7 @@ $('#doc').addEventListener('change', e => {
 function commit(){ if (editorTab && ready) editorTab.value = editorMd(); }
 const current = () => editorTab === T() && ready ? editorMd() : T().value;
 function changed(v, t = T()){
+  if (!tabs.includes(t)) return;
   t.value = v;
   if (!t.dirty) { t.dirty = true; syncChrome(); } else if (t === T()) stats();
   scheduleAutosave(t);
@@ -956,6 +966,7 @@ async function setMode(m, keepPlace = true){
   else if (m !== 'read') m = writing() === 'source' ? 'source' : 'edit';
   readPos = keepPlace ? savePlace() : {frac: 0};
   commit();
+  $('#fall').disabled = $('#fr').disabled = m === 'read';
   mode = m; block = null; placeBlockBtn(); closeSlash();
   for (const c of ['read', 'edit', 'source']) document.body.classList.toggle(c, c === m);
   document.body.classList.toggle('ql', QL);
@@ -986,12 +997,14 @@ function switchTo(i){
 }
 const pristine = t => t && t.blank && !t.dirty; // an untouched new/welcome tab
 // Called by the host (and by drag-and-drop / Open) with a file's contents. Reuses the tab if the file is already open.
-function load(name, text, dir = '', path = '', dirty = false){
+function load(name, text, dir = '', path = '', dirty = false, baseline = text, draftId = null){
   const open = path ? tabs.findIndex(t => t.path === path) : -1;
   if (open >= 0) return switchTo(open);
-  const t = {name, value: text, base: dir, path, dirty, blank: false};
+  const t = {name, value: text, base: dir, path, dirty, baseline, draftId, blank: false};
+
   if (pristine(T())) { Object.assign(T(), t); editorTab = null; switchTo(active); } // replace an empty/welcome tab
   else newTab(t);
+  if (dirty) { checkpoint(T()); saves.schedule(T()); }
 }
 async function closeTab(i){
   const t = tabs[i]; if (!t) return false;
@@ -1001,6 +1014,10 @@ async function closeTab(i){
     const r = await ask(`Save changes to ${t.name}?`, "Your changes will be lost if you don't save them.", ['Save', "Don't Save", 'Cancel']);
     if (r === 2 || (r === 0 && !(await saveTab(t)))) return false;
   }
+  saves.cancel(t);
+  const revision = t.revision;
+  await forget(t);
+  if (t.revision !== revision) return false;
   removeTab(t);
   return true;
 }
@@ -1008,17 +1025,21 @@ function removeTab(t){
   const i = tabs.indexOf(t); if (i < 0) return;
   if (t === editorTab) editorTab = null;
   const cur = T();
+  saves.cancel(t);
+  releaseDraft(t);
   tabs.splice(i, 1);
   if (!tabs.length) return native ? native.postMessage({cmd: 'closeWindow'}) : newTab();
   if (cur === t) switchTo(Math.min(i, tabs.length - 1));
   else { active = tabs.indexOf(cur); syncChrome(); }
 }
 function moveToWindow(t){
+  if (t.saving) return;
   if (t === editorTab) commit();
-  native.postMessage({cmd: 'newWindow', name: t.name, text: t.value, path: t.path, base: t.base, dirty: t.dirty});
+  native.postMessage({cmd: 'newWindow', name: t.name, text: t.value, path: t.path, base: t.base, dirty: t.dirty, baseline:t.baseline, draftId:t.draftId});
   removeTab(t);
 }
 function renameTab(t){
+  if (t.saving) return;
   const el = $(`#tabs .tab[data-i="${tabs.indexOf(t)}"] .tn`); if (!el) return;
   const input = document.createElement('input');
   input.value = t.name; input.setAttribute('aria-label', 'File name');
@@ -1034,7 +1055,11 @@ function renameTab(t){
         if (!/\.\w+$/.test(name)) name += '.md';
         if (t.path && native) { // renames the file on disk
           const r = await native.postMessage({cmd: 'rename', path: t.path, name});
-          if (r.error) await ask('Couldn’t rename', r.error, ['OK']); else Object.assign(t, r);
+          if (r.error) await ask('Couldn’t rename', r.error, ['OK']); else {
+            archive.rename(t.path, r.path, r.name).catch(storageError);
+            Object.assign(t, r);
+            checkpoint(t);
+          }
         } else t.name = name;    // not saved yet: just the name it will be saved as
       }
     }
@@ -1247,17 +1272,10 @@ const defangObserver = new MutationObserver(ms => { for (const m of ms) {
   for (const n of m.addedNodes) if (n.nodeType === 1) { n.querySelectorAll('*').forEach(defang); defang(n); }
 }});
 for (const id of ['#doc', '#editor', '#xsrc']) defangObserver.observe($(id), {subtree: true, childList: true, attributes: true});
-async function saveTab(t = T()){
-  if (t === editorTab) commit();
-  if (native) {
-    const r = await native.postMessage({cmd: 'save', path: t.path, name: t.name, data: t.value});
-    if (!r) return false;                                           // cancelled or failed
-    if (r.path) { Object.assign(t, r); if (t === T()) setMode(mode); } // Save As: new path, re-resolve images
-  } else if (t.handle?.createWritable) { const w = await t.handle.createWritable(); await w.write(t.value); await w.close(); }
-  else download(t.name, t.value, 'text/markdown');
-  t.dirty = false; t.mtime = undefined; syncChrome(); // our own write: re-read the file's time instead of calling it a change
-  return true;
-}
+</script>
+<script src="reliability.js"></script>
+<script src="recovery.js"></script>
+<script>
 const save = () => saveTab();
 
 // ---- live reload: a saved file changed on disk (another editor, git) -> "Refresh to update" ----
@@ -1266,32 +1284,31 @@ setInterval(async () => {
   const t = T();
   if (!native || !t.path || document.hidden || t.stale) return;
   const m = await native.postMessage({cmd: 'mtime', path: t.path});
-  if (m == null) return; // missing file, or a host without the command
+  if (m == null || t.saving || t.stale) return; // missing file, or a host without the command
   if (t.mtime === undefined) t.mtime = m; else if (m !== t.mtime) { t.stale = m; if (t === T()) syncStale(); }
 }, 2000);
 function syncStale(){ $("#stale").hidden = !T().stale; }
 $('#stale button').onclick = async () => {
   const t = T();
   if (t.dirty && (await ask(`Discard your changes to ${t.name}?`, 'The file changed on disk. Refreshing loads that version.', ['Refresh', 'Cancel'])) !== 0) return;
+  if (t.saving) return;
+  const revision = t.revision;
   const text = await native.postMessage({cmd: 'reload', path: t.path});
-  if (text == null) return;
-  Object.assign(t, {value: text, dirty: false, mtime: t.stale, stale: 0});
+  if (typeof text !== 'string' || revision !== t.revision || t.saving || t !== T()) return;
+  saves.cancel(t);
+  forget(t);
+  Object.assign(t, {value:text, baseline:text, dirty:false, mtime:undefined, stale:0});
   editorTab = null; switchTo(active);
 };
 // used by the host before closing a window / quitting
-async function saveAll(){ for (const t of tabs.filter(t => t.dirty)) if (!(await saveTab(t))) return false; return true; }
+async function saveAll(){ for (const t of tabs.filter(t => t.dirty)) if (!(await saveTab(t))) return false; return !tabs.some(t => t.dirty); }
 // Tauri asks here before closing a window with unsaved tabs (the macOS app uses a native alert)
 async function confirmClose(){
+  if ($('#ask').open) return false;
   const r = await ask('Save changes before closing?', 'Some documents in this window have unsaved changes.', ['Save All', "Don't Save", 'Cancel']);
-  return r === 1 || (r === 0 && await saveAll());
+  return r === 1 ? discardDrafts() : (r === 0 && await saveAll());
 }
 $('#save').onclick = save;
-let autoTimer;
-function scheduleAutosave(t){ // only files that already exist on disk; never pops a save dialog
-  clearTimeout(autoTimer);
-  const s = +opt('autosave');
-  if (s && native && t.path) autoTimer = setTimeout(() => t.dirty && tabs.includes(t) && saveTab(t), s * 1000);
-}
 const isDoc = f => /\.(md|markdown|mdown|txt)$/i.test(f?.name || '');
 const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
 addEventListener('dragover', e => { e.preventDefault(); if (mode === 'read' && hasFiles(e)) $('#drop').style.display = 'block'; });
@@ -1346,6 +1363,7 @@ $('#fnext').onclick = () => { // highlights the next visible occurrence; regex p
   const m = current().match(p); if (m) window.find(m[0], $('#fcase').checked, false, true);
 };
 $('#fall').onclick = () => {
+  if (mode === 'read') return;
   const p = pattern(); if (!p) return;
   const t = T(), v = current(), n = (v.match(p) || []).length;
   if (!n) return;
@@ -1557,7 +1575,9 @@ document.querySelectorAll('#settings [data-k]').forEach(el => {
     else if (k === 'code-colors') document.documentElement.dataset.code = v;
     else if (['font', 'size', 'lh', 'width', 'code-font', 'code-size', 'tab'].includes(k)) document.documentElement.style.setProperty('--' + k, v + u);
     // theme, code colors and outline need a re-render. Everything else is CSS and updates instantly.
-    if (rerender && ['theme', 'code-colors', 'outline'].includes(k)) setMode(mode);
+    if (rerender && k === 'historyDays') archive.prune(+v).catch(storageError);
+    if (rerender && k === 'autosave') tabs.forEach(t => t.dirty && saves.schedule(t));
+    if (rerender && ['interactive', 'theme', 'code-colors', 'outline'].includes(k)) setMode(mode);
   };
   el.addEventListener(box || radio || el.tagName === 'SELECT' ? 'change' : 'input', () => apply(true));
   if (!radio || el.checked) apply(false); // a radio group applies once, through its checked option
@@ -1566,6 +1586,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if
 
 // ---- shortcuts (⌘ on macOS, Ctrl elsewhere) ----
 addEventListener('keydown', e => {
+  if ($('#copies').open || $('#ask').open) return;
   const mod = OS === 'mac' ? e.metaKey : e.ctrlKey; // Ctrl+F/O/T on a Mac are text-editing keys, leave them alone
   if (slash && !slash.list.length && e.key !== 'Backspace') closeSlash(); // nothing matches: let keys through
   if (slash) {

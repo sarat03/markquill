@@ -105,7 +105,13 @@ final class Doc: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithReply, WK
             p.allowedContentTypes = [UTType("net.daringfireball.markdown") ?? .plainText, .plainText]
             if p.runModal() == .OK { p.urls.forEach(openFile) }
         case "save": // path given: write it. No path: ask where, reply with the new identity.
-            if !s("path").isEmpty { return reply(write(s("data"), to: URL(fileURLWithPath: s("path"))), nil) }
+            if !s("path").isEmpty {
+                let url = URL(fileURLWithPath: s("path"))
+                guard let expected = b["expected"] as? String,
+                      let disk = try? String(contentsOf: url, encoding: .utf8),
+                      disk.utf8.elementsEqual(expected.utf8) else { return reply(["conflict": true], nil) }
+                return reply(write(s("data"), to: url), nil)
+            }
             if let u = savePanel(s("name")), write(s("data"), to: u) { return reply(info(u), nil) }
             return reply(false, nil)
         case "rename":
@@ -123,7 +129,7 @@ final class Doc: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithReply, WK
             printDoc(widthMM: b["w"] as? Double ?? 210, heightMM: b["h"] as? Double ?? 297)
         case "newWindow": // optionally carrying a tab moved out of this window
             let d = app.newDoc(fresh: true)
-            if !s("name").isEmpty { d.load([s("name"), s("text"), s("base"), s("path"), b["dirty"] as? Bool ?? false]) }
+            if !s("name").isEmpty { d.load([s("name"), s("text"), s("base"), s("path"), b["dirty"] as? Bool ?? false, s("baseline"), s("draftId")]) }
         case "link":
             openLink(s("href"), doc: s("doc"))
         case "closeWindow": // the page closed its last tab; nothing is unsaved
@@ -158,7 +164,8 @@ final class Doc: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithReply, WK
             web.callAsyncJavaScript("return await saveAll()", arguments: [:], in: nil, in: .page) { r in
                 if case .success(let v) = r, (v as? Bool) == true { done(true) } else { done(false) }
             }
-        case .alertThirdButtonReturn: done(true)
+        case .alertThirdButtonReturn:
+            web.callAsyncJavaScript("return await discardDrafts()", arguments: [:], in: nil, in: .page) { _ in done(true) }
         default: done(false)
         }
     }

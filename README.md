@@ -67,7 +67,7 @@ The builds are not code-signed yet, so the first launch shows a warning:
 **Quick Look on macOS.** Select a Markdown file in Finder and press Space: it renders with the same page as View mode (math, diagrams, highlighted code), without opening the app. It comes with the app; open MarkQuill once after installing so macOS picks it up.
 
 **Read, edit or write source, one shortcut apart**
-- **View** (⌘1): read and copy; nothing can change by accident.
+- **View** (⌘1): read and copy. View is read-only by default. Turn on Interactive reading in Settings to tick task boxes. Replace All requires a writing mode.
 - **Edit** (⌘2): inline editing like a document. Type `/` on an empty line for the Quick Insert menu (headings, lists, tables, math, diagrams…), or after a space mid-line for inline items (link, image, inline math, date…).
 - **Source** (⌘3): raw Markdown. Writing modes: Standard, Source, Typewriter (caret line stays centred) and Focus (dims everything but the current block).
 
@@ -83,8 +83,12 @@ The builds are not code-signed yet, so the first launch shows a warning:
 - Paste, drop or attach images and files. They are copied into `./assets` (or `./images`) next to the document and never overwrite an existing file.
 - Find & replace, with case-sensitive and regex options.
 - Links: web links open in your browser, links to other Markdown files open in a tab, and links to other files show them in Finder or Explorer.
-- Optional auto-save for files that are already on disk.
+- Optional auto-save runs separately for each file on disk. If the saved text changed elsewhere, auto-save pauses. Use Save to save a copy, or refresh to load the disk version.
+- **Recovery drafts** in Settings keeps unsaved work, including untitled documents, in the local webview profile. After an interruption, preview drafts and open them as unsaved copies. Saving or explicitly discarding a document removes its draft.
+- **Previous versions** in Settings shows up to 30 earlier saved texts per file path. Choose 7, 30 (default) or 90 days. Turning history off clears saved versions. Restoring opens a separate copy.
 - Line endings and a BOM are kept on save, so a file from Windows stays a Windows file.
+
+Drafts and versions are stored locally in IndexedDB, without additional encryption. Clearing app data removes them. Storage limits and interruptions during a write can prevent recovery. Keep separate backups of important files.
 
 **Export and copy.** Export to HTML (self-contained), PDF or Markdown. PDF export shows the pages as they'll print: pick the paper size (A4, Letter, Legal, A3, A5), orientation, margins, font size, line height, a header and page numbers. The PDF is saved directly, always in light colors. Copy as Markdown, rich text, HTML or plain text.
 

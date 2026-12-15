@@ -67,7 +67,15 @@ async fn native(w: WebviewWindow, msg: Value) -> Value {
         "save" => { // path given: write it. No path: ask where, reply with the new identity.
             if !s("path").is_empty() {
                 if !known(app, &s("path")) { alert(&w, "MarkQuill only saves files you opened or chose."); return json!(false) }
-                return json!(write(&w, &s("data"), Path::new(&s("path"))));
+                let path = s("path");
+                let p = Path::new(&path);
+                // Serialize the compare-and-replace sequence across all app windows.
+                let _guard = SAVE_LOCK.lock().unwrap();
+                let format = st(app).formats.get(&path).copied().unwrap_or_default();
+                if !unchanged(p, msg["expected"].as_str(), format) {
+                    return json!({"conflict": true});
+                }
+                return json!(write(&w, &s("data"), p));
             }
             return match save_panel(&w, &s("name")) { Some(p) if write(&w, &s("data"), &p) => { allow(app, &p); info(&p) } _ => json!(false) };
         }
@@ -109,7 +117,7 @@ async fn native(w: WebviewWindow, msg: Value) -> Value {
         }
         "newWindow" => { // optionally carrying a tab moved out of this window
             let d = new_window(app, true);
-            if !s("name").is_empty() { load(&d, json!([s("name"), s("text"), s("base"), s("path"), msg["dirty"].as_bool().unwrap_or(false)])) }
+            if !s("name").is_empty() { load(&d, json!([s("name"), s("text"), s("base"), s("path"), msg["dirty"].as_bool().unwrap_or(false), msg["baseline"], msg["draftId"]])) }
         }
         "closeWindow" => { // the page closed its last tab, or confirmClose() said yes
             let quit = {
@@ -377,6 +385,33 @@ fn decode(text: &str) -> (String, (bool, bool)) {
 fn encode(text: &str, (bom, crlf): (bool, bool)) -> String {
     let body = if crlf { text.replace("\r\n", "\n").replace('\n', "\r\n") } else { text.to_string() };
     if bom { format!("\u{feff}{body}") } else { body }
+}
+
+static SAVE_LOCK: Mutex<()> = Mutex::new(());
+
+fn unchanged(path: &Path, expected: Option<&str>, format: (bool, bool)) -> bool {
+    match (fs::read_to_string(path), expected) {
+        (Ok(raw), Some(text)) => {
+            let (disk, disk_format) = decode(&raw);
+            disk == text && disk_format.0 == format.0
+                && (!text.contains('\n') || disk_format.1 == format.1)
+        }
+        _ => false,
+    }
+}
+
+#[test]
+fn detects_external_changes_even_when_size_is_identical() {
+    let p = std::env::temp_dir().join(format!("markquill-test-{}", std::process::id()));
+    fs::write(&p, "\u{feff}one\r\n").unwrap();
+    let format = (true, true);
+    assert!(unchanged(&p, Some("one\n"), format));
+    assert!(!unchanged(&p, Some("one\n"), (false, false)));
+    assert!(!unchanged(&p, None, format));
+    fs::write(&p, "\u{feff}two\r\n").unwrap();
+    assert!(!unchanged(&p, Some("one\n"), format));
+    fs::remove_file(&p).unwrap();
+    assert!(!unchanged(&p, Some("one\n"), format));
 }
 
 fn write(w: &WebviewWindow, text: &str, p: &Path) -> bool {
