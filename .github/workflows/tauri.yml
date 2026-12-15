@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   desktop:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -36,7 +36,7 @@ jobs:
           PY
 
   package:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -47,24 +47,25 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
-          key: aarch64-apple-darwin
+          key: x86_64-apple-darwin
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: npm ci
       - run: npm test
-      - run: npx tauri build --target aarch64-apple-darwin --bundles app,dmg
+      - run: npx tauri build --target x86_64-apple-darwin --bundles app,dmg
       - name: Launch packaged app
         run: |
           echo '# Mac launch' > launch.md
-          src-tauri/target/aarch64-apple-darwin/release/bundle/macos/MarkQuill.app/Contents/MacOS/markquill launch.md &
+          src-tauri/target/x86_64-apple-darwin/release/bundle/macos/MarkQuill.app/Contents/MacOS/markquill launch.md &
           pid=$!
           sleep 20
           kill -0 "$pid"
           kill "$pid"
       - uses: actions/upload-artifact@v4
         with:
-          name: MarkQuill-Apple-Silicon-ee86dbd
-          path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          name: MarkQuill-Intel-ee86dbd
+          path: src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
           if-no-files-found: error
+

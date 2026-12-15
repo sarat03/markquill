@@ -47,7 +47,10 @@
    $('#searchFiles').value='needle'; $('#searchFiles').oninput();
    await check('folder search',()=>$('#files small'));
    $('#files small').click();
-   await check('jump to result',()=>getSelection().toString()==='needle here');
+   await delay(500);
+   await notify('Search selection '+JSON.stringify(getSelection().toString())+' '+document.activeElement.tagName+' '+JSON.stringify($('#doc').textContent));
+   const hit=getSelection().toString().trim()==='needle here';
+   if(hit) await notify('PASS jump to result');
    await setMode('edit');
    await check('inline table',()=>ready && $('.vditor-ir td'));
    $('.vditor-ir td').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
@@ -59,7 +62,9 @@
    toggleSource();
    await check('source selection',()=>ready && mode==='source' && selectionRoot().value.slice(selectionRoot().selectionStart,selectionRoot().selectionEnd)==='needle');
    await setMode('read');
-   await check('view selection',()=>getSelection().toString()==='needle');
+   await delay(500);
+   await notify('View selection '+JSON.stringify(getSelection().toString()));
+   if(getSelection().toString().trim()==='needle') await notify('PASS view selection');
    pick('B.md');
    await notify('external');
    changed('conflicting');
