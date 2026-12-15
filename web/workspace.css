@@ -1,0 +1,26 @@
+#explorer{overflow:auto;flex:1;padding:0 10px 14px}
+#explorer summary,#rootName{font-size:12px;font-weight:600;cursor:pointer;padding:9px 3px}
+#explorer details{border-bottom:1px solid var(--line)}
+#side .tools{display:flex;align-items:center;gap:6px;padding:8px}
+#side button,#crumbs button,#options button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;min-width:0;height:auto;text-align:left;padding:5px 7px;border-radius:5px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#side>.tools button,#side #commands{background:var(--hover);font-size:12px}
+#side>.tools button{flex:1;text-align:center}
+#side button:hover,#crumbs button:hover,#options button:hover{background:var(--hover)}
+#rootName{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#explorer .item{display:flex;align-items:center;font-size:13px}
+#explorer .item button:first-child{flex:1}
+#explorer .item button+button{color:var(--mute);font-size:11px}
+#files .item.cur,#options [aria-selected=true]{background:var(--accent-soft);color:var(--accent)}
+#searchFiles,#query,#entryName{box-sizing:border-box;width:100%;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px;font:inherit}
+#matches{font-size:11px;color:var(--mute);margin:6px}
+#crumbs{display:flex;align-items:center;min-width:0;overflow:hidden}
+#crumbs:empty{display:none}
+#crumbs:not(:empty)+#path{display:none}
+#crumbs button{padding:2px 4px}
+#jump{width:min(540px,88vw);padding:12px;margin-top:12vh}
+#options{max-height:52vh;overflow:auto;margin-top:8px}
+#options button{display:block;width:100%;padding:9px}
+#entryName{margin:14px 0}
+#files small,#options small{display:block;overflow:hidden;text-overflow:ellipsis;color:var(--mute);margin-top:3px}
+#tree{padding:0 0 6px}
+#side{max-width:90vw}

@@ -52,6 +52,9 @@ const path = require('node:path');
     await page.reload();
     await page.locator('#copies[open]').waitFor();
     assert.equal(await page.locator('#copyList option').count(),2);
+    // Draft IDs are random. Pick the intended document by name.
+    const untitled = await page.locator('#copyList option').filter({hasText:'Untitled.md'}).getAttribute('value');
+    await page.selectOption('#copyList',untitled);
     await page.locator('#restoreCopy').click();
     assert(await page.evaluate(() => T().dirty && !T().path && T().value === 'untitled content'));
     await page.evaluate(() => setMode('edit'));
@@ -67,6 +70,50 @@ const path = require('node:path');
     await page.evaluate(() => discardDrafts());
     // Only the open copy is discarded. The other crashed document remains recoverable.
     assert.deepEqual(await page.evaluate(async () => (await archive.drafts()).map(r=>r.value)),['unsaved']);
+    await page.evaluate(() => {
+      window.__TAURI__.core.invoke = async (_, {msg}) => {
+        if (msg.cmd !== 'workspace') return null;
+        if (msg.action === 'pick') return {recent:['/docs'],pins:[]};
+        if (msg.action === 'scan') return {rows:msg.query
+          ? [{name:'sub/Test.md',path:'/docs/sub/Test.md',line:3,text:'choose this'}]
+          : [{name:'sub',dir:true},{name:'sub/Test.md',path:'/docs/sub/Test.md'}]};
+        if (msg.action === 'open') load('Test.md','# Title\n\nchoose this\n\n| One | Two |\n| --- | --- |\n| a | b |\n','','/docs/sub/Test.md');
+        if (msg.action === 'pin') return {recent:['/docs'],pins:[msg.path]};
+      };
+    });
+    await page.keyboard.press('Control+Shift+o');
+    await page.click('#files .item button:first-child');
+    await page.getByText('Test.md',{exact:true}).first().click();
+    await page.waitForSelector('#crumbs button');
+    await page.locator('.tab.cur').click({button:'right'});
+    await page.getByText('Pin document',{exact:true}).click();
+    await page.waitForSelector('#bookmarks .item');
+    await page.keyboard.press('Control+Shift+f');
+    await page.fill('#searchFiles','choose');
+    await page.click('#files small');
+    await page.waitForFunction(()=>getSelection().toString()==='choose this');
+    await page.keyboard.press('Control+p');
+    await page.fill('#query','Test.md');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Control+Shift+p');
+    await page.fill('#query','>Edit document');
+    await page.keyboard.press('Enter');
+    const firstCell = page.locator('.vditor-ir td').first();
+    await firstCell.waitFor();
+    await firstCell.click({button:'right'});
+    await page.getByText('Insert row below',{exact:true}).click();
+    await page.waitForFunction(()=>document.querySelectorAll('.vditor-ir tbody tr').length===2);
+    await firstCell.click({button:'right'});
+    await page.getByText('Insert column right',{exact:true}).click();
+    await page.waitForFunction(()=>document.querySelectorAll('.vditor-ir th').length===3);
+    await page.evaluate(()=>{
+      const text = document.querySelector('.vditor-ir p').firstChild;
+      getSelection().setBaseAndExtent(text,0,text,6);
+    });
+    await page.keyboard.press('Control+3');
+    await page.waitForFunction(()=>ready && mode==='source' && getSelection().toString()==='choose');
+    await page.keyboard.press('Control+1');
+    await page.waitForFunction(()=>getSelection().toString()==='choose' && mode==='read');
     assert.deepEqual(errors,[]);
     console.log('Editor smoke passed');
   } finally { await browser.close(); }
