@@ -51,10 +51,12 @@ function restoreSelection(tab) {
   if (tab !== T()) return;
   const root = selectionRoot();
   if (!root) return;
-  const point = i => {
+  // At block boundaries WebKit includes a newline if the selection starts
+  // at the end of the previous text node. Prefer the next node for starts.
+  const point = (i, start = false) => {
     const walker = document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
     for (let node; (node=walker.nextNode());) {
-      if (i <= node.length) return [node,i];
+      if (i < node.length || (i === node.length && !start)) return [node,i];
       i -= node.length;
     }
     return [root,root.childNodes.length];
@@ -79,11 +81,11 @@ function restoreSelection(tab) {
     const block = root.children[Math.min(tab.jumpLine-1,root.children.length-1)];
     delete tab.jumpLine;
     if (start < 0 || !line) return block?.scrollIntoView({block:'center'});
-    getSelection().setBaseAndExtent(...point(start),...point(start+line.length));
+    getSelection().setBaseAndExtent(...point(start,true),...point(start+line.length));
     getSelection().focusNode.parentElement?.scrollIntoView({block:'center'});
   } else if (tab.selection) {
-    const [a,b] = selectionOffsets(tab,text).map(point);
-    getSelection().setBaseAndExtent(...a,...b);
+    const [a,b] = selectionOffsets(tab,text);
+    getSelection().setBaseAndExtent(...point(a,a<b),...point(b,b<a));
   }
 }
 
