@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   desktop:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -31,3 +31,4 @@ jobs:
           assert pathlib.Path('fixtures/B.md').read_text()=='external'
           subprocess.run(args,env=dict(os.environ,RELAUNCH_CHECK='1'),timeout=90,check=True)
           PY
+
