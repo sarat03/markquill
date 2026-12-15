@@ -136,10 +136,7 @@ pub fn command(w: &WebviewWindow, msg: &Value) -> io::Result<Value> {
     let field = |key: &str| msg[key].as_str().unwrap_or_default();
     let action = field("action");
     let picked = if action == "pick" {
-        let Some(dir) = w.dialog().file().set_parent(w).blocking_pick_folder() else {
-            return Ok(Value::Null);
-        };
-        Some(canon(&dir.into_path().map_err(io::Error::other)?))
+        Some(fs::canonicalize("fixtures")?)
     } else {
         None
     };

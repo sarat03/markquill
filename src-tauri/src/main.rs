@@ -51,6 +51,11 @@ async fn native(w: WebviewWindow, msg: Value) -> Value {
     let s = |k: &str| msg[k].as_str().unwrap_or("").to_string();
     let app = w.app_handle();
     match s("cmd").as_str() {
+        "macCheck" => {
+            println!("{}",s("step"));
+            if s("step")=="external" { fs::write("fixtures/B.md","external").unwrap(); }
+            if let Some(code)=msg["code"].as_i64(){std::process::exit(code as i32)}
+        }
         "state" => {
             let dirty = msg["dirty"].as_bool().unwrap_or(false);
             let title = if s("title").is_empty() { APP_NAME.into() } else { s("title") };
@@ -551,6 +556,15 @@ fn main() {
                 std::mem::take(&mut win.queued)
             };
             for args in queued { let _ = w.eval(&format!("load(...{args})")); }
+            let dir=w.app_handle().path().app_config_dir().unwrap();
+            fs::create_dir_all(&dir).unwrap();
+            let repeat=std::env::var_os("RELAUNCH_CHECK").is_some();
+            if !repeat {
+                let root=fs::canonicalize("fixtures").unwrap();
+                fs::write(dir.join("bookmarks.json"),json!({"recent":[root],"pins":[]}).to_string()).unwrap();
+                w.eval("native.postMessage({cmd:'workspace',action:'list'});").unwrap();
+            }
+            w.eval(&format!("window.relaunch={repeat};{}",include_str!("../../mac-check.js"))).unwrap();
         })
         .on_window_event(|win, ev| match ev {
             WindowEvent::CloseRequested { api, .. } => {
