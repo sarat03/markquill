@@ -20,9 +20,6 @@ jobs:
         with:
           node-version: 22
       - run: cargo build --locked --manifest-path src-tauri/Cargo.toml
-          key: phase-macos
-          cache-on-failure: true
-      - run: cargo build --locked --manifest-path src-tauri/Cargo.toml
       - name: Test app against disposable files
         run: |
           mkdir -p fixtures/sub
