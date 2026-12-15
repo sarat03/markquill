@@ -44,6 +44,8 @@ fn st(app: &AppHandle) -> std::sync::MutexGuard<'_, Inner> {
     app.state::<St>().inner().lock().unwrap()
 }
 
+mod workspace;
+
 #[tauri::command]
 async fn native(w: WebviewWindow, msg: Value) -> Value {
     let s = |k: &str| msg[k].as_str().unwrap_or("").to_string();
@@ -59,6 +61,14 @@ async fn native(w: WebviewWindow, msg: Value) -> Value {
             }
             { let mut g = st(app); let known = g.files.clone(); for win in g.wins.values_mut() { win.paths.retain(|p| known.contains(p)) } }
             save_session(app);
+        }
+        "workspace" => {
+            let window = w.clone();
+            return match tauri::async_runtime::spawn_blocking(move || workspace::command(&window, &msg)).await {
+                Ok(Ok(value)) => value,
+                Ok(Err(e)) => err(e.to_string()),
+                Err(e) => err(e.to_string()),
+            };
         }
         "open" => {
             let picked = w.dialog().file().set_parent(&w).add_filter("Markdown", &["md", "markdown", "mdown", "txt"]).blocking_pick_files();

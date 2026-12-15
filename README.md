@@ -94,6 +94,17 @@ Drafts and versions are stored locally in IndexedDB, without additional encrypti
 
 **Appearance.** Auto/light/dark theme; sans, serif or mono text; size, line height and page width; code font, size, tab width and colors (GitHub, VS Code, Red Accent); plus your own CSS. All changes apply live.
 
+### Working with folders
+
+Open Explorer with ⌘\ and choose **Open folder** (⇧⌘O). The desktop app lists Markdown and text files, remembers expanded folders and keeps 12 recent locations. The folder menu lets you create documents and folders, refresh the listing and toggle Git ignore rules. Hidden entries, node_modules and target directories are skipped. Use the menu beside a name to rename, move or send it to the system trash. Enter paths relative to the open folder. Close affected documents before moving or trashing them.
+
+- **⌘P** searches open tabs, pinned documents and filenames in the folder. Right-click a saved tab to pin it.
+- **⇧⌘P** opens commands. Use arrows and Enter to choose an action.
+- **⇧⌘F** searches folder text and includes unsaved edits in the current window. Select a result to jump to its line. Results stop at 200 matching lines.
+- Click folder names in the status bar to reveal them in Explorer. Click the filename to copy its path. Use Back and Forward in Commands to revisit open tabs.
+
+In Edit mode, right-click a table cell to insert, move, delete, align or copy as CSV. Tab and Shift+Tab move between cells. Drag a cell’s right edge to adjust its width for the current rendering. Paste a rectangular spreadsheet selection into an empty paragraph to create a Markdown table.
+
 ### Keyboard shortcuts
 
 On Windows and Linux, use **Ctrl** for ⌘, **Alt** for ⌥ and **Shift** for ⇧. The app shows them that way too.

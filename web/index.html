@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MarkQuill</title>
 <link rel="stylesheet" href="vditor/dist/index.css">
+<link rel="stylesheet" href="workspace.css">
 <script src="vditor/dist/index.min.js"></script>
 <style>
 /* ---- design tokens: chrome (panel) sits a step away from the document (bg), like a macOS sidebar ---- */
@@ -296,9 +297,16 @@ body>#sheets{display:none}
   <button id="tTree" class="icon" title="Open documents (⌘\)" aria-label="Open documents sidebar" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
   <aside id="side" class="side" aria-label="Open documents">
     <div class="side-head">
-      <h2>Open documents</h2>
+      <h2>Explorer</h2><button id="commands" title="Command palette (⇧⌘P)">Commands</button>
     </div>
-    <nav id="tree"></nav>
+    <div class="tools"><button id="folder">Open folder</button><button id="quick">Go to file</button></div>
+    <div id="explorer"><div id="bookmarks"></div>
+    <details open><summary>Open documents</summary><nav id="tree"></nav></details>
+    <section id="project" hidden>
+      <div class="tools"><strong id="rootName"></strong><button id="rootMore" aria-label="Folder actions">•••</button></div>
+      <input id="searchFiles" type="search" placeholder="Search folder" aria-label="Search folder">
+      <div id="matches" role="status"></div><nav id="files"></nav>
+    </section></div>
   </aside>
 
   <div class="pane">
@@ -349,7 +357,7 @@ body>#sheets{display:none}
       </main>
     </div>
 
-    <footer id="status"><span id="storageWarning" role="alert" hidden>Recovery storage unavailable</span><button id="saveState">Unsaved changes</button><span id="path" title="Click to copy path"></span><span id="stats"></span></footer>
+    <footer id="status"><span id="storageWarning" role="alert" hidden>Recovery storage unavailable</span><button id="saveState">Unsaved changes</button><nav id="crumbs" aria-label="Document location"></nav><span id="path" title="Click to copy path"></span><span id="stats"></span></footer>
   </div>
 
   <aside id="settings" class="side" aria-label="Settings">
@@ -417,6 +425,8 @@ body>#sheets{display:none}
 <div class="menu" id="ctx" role="menu"></div>
 <div class="menu" id="sub" role="menu"></div>
 <div class="menu" id="slash" role="listbox" aria-label="Insert block"></div>
+<dialog id="jump" aria-label="Quick navigation"><input id="query" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="options" aria-label="Search commands and files"><div id="options" role="listbox"></div></dialog>
+<dialog id="entry"><form method="dialog"><label id="entryLabel" for="entryName"></label><input id="entryName" required autocomplete="off"><div class="row"><button value="ok" class="on">Apply</button><button value="cancel" formnovalidate>Cancel</button></div></form></dialog>
 <dialog id="copies" aria-labelledby="copyTitle">
 <h3 id="copyTitle"></h3><select id="copyList" aria-label="Saved copies"></select>
 <pre id="copyPreview"></pre><form method="dialog" class="row">
@@ -570,7 +580,7 @@ function createEditor(kind){
     hint: {emoji: {}}, // no ":" emoji picker; "/" is the Quick Insert palette below
     upload: {multiple: true, handler: saveAssets},
     input: v => changed(tidyTasks(v), tab),
-    after: () => { ready = true; editor.focus(); restoreScroll(); },
+    after: () => { ready = true; editor.focus(); restoreScroll(); restoreSelection(tab); },
   });
 }
 // the code block language picker: common languages first, then the rest highlight.js knows (once it has loaded); no diagram types
@@ -662,6 +672,7 @@ function commit(){ if (editorTab && ready) editorTab.value = editorMd(); }
 const current = () => editorTab === T() && ready ? editorMd() : T().value;
 function changed(v, t = T()){
   if (!tabs.includes(t)) return;
+  if (v !== t.value) t.selection = null;
   t.value = v;
   if (!t.dirty) { t.dirty = true; syncChrome(); } else if (t === T()) stats();
   scheduleAutosave(t);
@@ -964,6 +975,7 @@ function restoreScroll(){
 async function setMode(m, keepPlace = true){
   if (QL) m = 'read';
   else if (m !== 'read') m = writing() === 'source' ? 'source' : 'edit';
+  if (keepPlace && (editorTab || mode === 'read')) rememberSelection();
   readPos = keepPlace ? savePlace() : {frac: 0};
   commit();
   $('#fall').disabled = $('#fr').disabled = m === 'read';
@@ -973,14 +985,14 @@ async function setMode(m, keepPlace = true){
   for (const [id, on] of [['#mRead', m === 'read'], ['#mEdit', m !== 'read']]) {
     $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on);
   }
-  if (m === 'read') { editorTab = null; await renderView(); restoreScroll(); } else createEditor(m === 'edit' ? 'ir' : 'sv');
+  if (m === 'read') { editorTab = null; await renderView(); restoreScroll(); restoreSelection(T()); } else createEditor(m === 'edit' ? 'ir' : 'sv');
 }
 $('#mRead').onclick = () => setMode('read');
 $('#mEdit').onclick = () => setMode('edit');
 // ⌘3: from View, write in source; while writing, flip source on/off
 function toggleSource(){
   const to = mode === 'read' || writing() !== 'source' ? 'source' : '';
-  if (mode === 'read') mode = 'edit';
+  if (mode === 'read') { rememberSelection(); mode = 'edit'; }
   setWriting(to);
 }
 
@@ -990,6 +1002,7 @@ function newTab(o = {}){
   switchTo(tabs.length - 1);
 }
 function switchTo(i){
+  if (editorTab || mode === 'read') rememberSelection();
   commit();
   active = Math.max(0, Math.min(i, tabs.length - 1));
   syncChrome();
@@ -1002,7 +1015,7 @@ function load(name, text, dir = '', path = '', dirty = false, baseline = text, d
   if (open >= 0) return switchTo(open);
   const t = {name, value: text, base: dir, path, dirty, baseline, draftId, blank: false};
 
-  if (pristine(T())) { Object.assign(T(), t); editorTab = null; switchTo(active); } // replace an empty/welcome tab
+  if (pristine(T())) { tabs[active] = {...T(), ...t, selection:null}; editorTab = null; switchTo(active); } // replace an empty/welcome tab
   else newTab(t);
   if (dirty) { checkpoint(T()); saves.schedule(T()); }
 }
@@ -1056,6 +1069,7 @@ function renameTab(t){
         if (t.path && native) { // renames the file on disk
           const r = await native.postMessage({cmd: 'rename', path: t.path, name});
           if (r.error) await ask('Couldn’t rename', r.error, ['OK']); else {
+            workspace.renamed(t.path, r.path);
             archive.rename(t.path, r.path, r.name).catch(storageError);
             Object.assign(t, r);
             checkpoint(t);
@@ -1077,7 +1091,7 @@ function renderTabs(){
 }
 // title bar, dirty dot, session restore: the host keeps what it needs from this one message
 function syncChrome(){
-  renderTabs(); renderSide(); stats(); saveState(); syncStale();
+  renderTabs(); renderSide(); stats(); saveState(); syncStale(); workspace.sync();
   if (native && !QL) native.postMessage({cmd: 'state', title: T().name, path: T().path, dirty: tabs.some(t => t.dirty), paths: tabs.map(t => t.path).filter(Boolean)});
 }
 const tabsEl = $('#tabs');
@@ -1098,6 +1112,7 @@ tabsEl.addEventListener('contextmenu', e => {
   e.preventDefault();
   const t = tabs[+el.dataset.i];
   showMenu(e.clientX, e.clientY, [
+    t.path && window.__TAURI__ && [workspace.pinLabel(t.path), () => workspace.pin(t.path)],
     ['Rename…', () => renameTab(t)],
     native && ['Move to New Window', () => moveToWindow(t)],
     '-',
@@ -1586,7 +1601,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if
 
 // ---- shortcuts (⌘ on macOS, Ctrl elsewhere) ----
 addEventListener('keydown', e => {
-  if ($('#copies').open || $('#ask').open) return;
+  if (document.querySelector('dialog[open]')) return;
+  if (workspace.shortcut(e)) return;
   const mod = OS === 'mac' ? e.metaKey : e.ctrlKey; // Ctrl+F/O/T on a Mac are text-editing keys, leave them alone
   if (slash && !slash.list.length && e.key !== 'Backspace') closeSlash(); // nothing matches: let keys through
   if (slash) {
@@ -1635,6 +1651,10 @@ graph LR
 [^1]: Like this one.
 `);
 // Welcome on the first launch only; after an update, the release notes (START is set by the Tauri host)
+</script>
+<script src="editing.js"></script>
+<script src="workspace.js"></script>
+<script>
 const START = QL || FRESH ? '' : window.START ?? (window.__TAURI__ ? '' : 'welcome'); // the Swift app and the browser keep the welcome page
 if (START === 'welcome') newTab({name: 'Welcome.md', value: WELCOME, blank: !window.__TAURI__}); // Tauri shows it once: a file opened now goes beside it
 else if (START === 'changelog') whatsNew();

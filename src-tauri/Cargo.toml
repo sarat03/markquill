@@ -10,6 +10,8 @@ repository = "https://github.com/sarat03/markquill"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+ignore = "0.4"
+trash = "5"
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-clipboard-manager = "2"
