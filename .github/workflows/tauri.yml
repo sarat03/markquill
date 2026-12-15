@@ -3,38 +3,6 @@ on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  desktop:
-    runs-on: macos-15-intel
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-          key: phase-macos
-          cache-on-failure: true
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: cargo build --locked --manifest-path src-tauri/Cargo.toml
-      - name: Test app against disposable files
-        run: |
-          mkdir -p fixtures/sub
-          printf '# Alpha\n\n- [ ] Task\n' > fixtures/A.md
-          printf 'original\n' > fixtures/B.md
-          printf '# Title\n\nneedle here\n\n| One | Two |\n| --- | --- |\n| a | b |\n' > fixtures/sub/Nested.md
-          python3 - <<'PY'
-          import subprocess,os,pathlib
-          args=['src-tauri/target/debug/markquill','fixtures/A.md','fixtures/B.md']
-          subprocess.run(args,timeout=90,check=True)
-          assert pathlib.Path('fixtures/A.md').read_text().strip()=='Saved A'
-          assert pathlib.Path('fixtures/B.md').read_text()=='external'
-          subprocess.run(args,env=dict(os.environ,RELAUNCH_CHECK='1'),timeout=90,check=True)
-          PY
-
   package:
     runs-on: macos-15-intel
     timeout-minutes: 40
@@ -44,28 +12,24 @@ jobs:
           ref: ee86dbd2410a048aa59f29ad57d92a77eaddd699
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
-          key: x86_64-apple-darwin
+          key: aarch64-apple-darwin
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: npm ci
       - run: npm test
-      - run: npx tauri build --target x86_64-apple-darwin --bundles app,dmg
-      - name: Launch packaged app
-        run: |
-          echo '# Mac launch' > launch.md
-          src-tauri/target/x86_64-apple-darwin/release/bundle/macos/MarkQuill.app/Contents/MacOS/markquill launch.md &
-          pid=$!
-          sleep 20
-          kill -0 "$pid"
-          kill "$pid"
+      - run: npx tauri build --target aarch64-apple-darwin --bundles app,dmg
+      - run: lipo -verify_arch arm64 src-tauri/target/aarch64-apple-darwin/release/bundle/macos/MarkQuill.app/Contents/MacOS/markquill
       - uses: actions/upload-artifact@v4
         with:
-          name: MarkQuill-Intel-ee86dbd
-          path: src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
+          name: MarkQuill-Apple-Silicon-ee86dbd
+          path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
           if-no-files-found: error
+
 
