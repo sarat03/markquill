@@ -31,7 +31,7 @@
     $('[data-k=theme][value=contrast]').click();
     await check('High Contrast theme survives editor rebuild', () => ready && document.documentElement.dataset.theme === 'contrast' && isSplit());
     configureShortcuts();
-    const field = [...$('#shortcutList label')].find(e => e.textContent.startsWith('Split preview')).querySelector('input');
+    const field = [...document.querySelectorAll('#shortcutList label')].find(e => e.textContent.startsWith('Split preview')).querySelector('input');
     const event = {key:'7',code:'Digit7',shiftKey:true,metaKey:OS==='mac',ctrlKey:OS!=='mac',bubbles:true,cancelable:true};
     field.dispatchEvent(new KeyboardEvent('keydown',event));
     shortcutDialog.close();
@@ -45,7 +45,7 @@
     await check('Native asset appears in image browser', () => imageList.options[0]?.textContent === 'cover' && $('#imageStatus').textContent.includes('24 × 24'));
     imageDialog.close();
     if (!await saveTab()) throw new Error('Native save failed');
-    await check('Save state clears after saving', () => !T().dirty && $('#saveState').hidden === false && !$('#saveState').classList.contains('dirty'));
+    await check('Save state clears after saving', () => !T().dirty && getComputedStyle($('#saveState')).display === 'none');
     await notify('PASS All Phase 3 native checks',0);
   } catch (error) {
     await notify('FAIL ' + (error.stack || error.message),1);
