@@ -1,5 +1,5 @@
 // Shared by the desktop page and Node regression tests.
-function documentSaves({write, scheduleSeconds, isOpen, onSaved, onError}) {
+function documentSaves({write, scheduleSeconds, isOpen, onSaved, onError, onStateChange}) {
   function cancel(t) {
     clearTimeout(t.autoTimer);
     t.autoTimer = null;
@@ -21,11 +21,16 @@ function documentSaves({write, scheduleSeconds, isOpen, onSaved, onError}) {
       return save(t, automatic);
     }
     if (!isOpen(t) || (automatic && t.stale)) return false;
+    t.saveFailed = false;
     t.savedOlderRevision = false;
     const {value, revision, path, baseline, name} = t;
     const run = async () => {
       const result = await write({data:value, expected:baseline, path, name}, automatic, t);
-      if (!result || !isOpen(t)) return false;
+      if (!isOpen(t)) return false;
+      if (!result) {
+        t.saveFailed = Boolean(path);
+        return false;
+      }
       if (result.conflict) {
         t.stale = true;
         return false;
@@ -36,11 +41,16 @@ function documentSaves({write, scheduleSeconds, isOpen, onSaved, onError}) {
       t.mtime = undefined;
       t.dirty = t.revision !== revision || t.value !== value;
       t.savedOlderRevision = t.dirty;
+      t.recovered = false;
       await onSaved(t, {path, name, baseline, value});
       return !t.dirty;
     };
-    t.saving = run().catch(error => { onError(error); return false; })
-      .finally(() => { t.saving = null; });
+    t.saving = run().catch(error => { t.saveFailed = true; onError(error); return false; })
+      .finally(() => {
+        t.saving = null;
+        onStateChange?.(t);
+      });
+    onStateChange?.(t);
     return t.saving;
   }
   return {schedule, cancel, save};

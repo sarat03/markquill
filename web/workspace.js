@@ -48,6 +48,10 @@ const workspace = (() => {
   function renderBookmarks(data) {
     if (!data?.pins) return;
     bookmarks = data;
+    const welcome = $('#welcomeBookmarks');
+    welcome.replaceChildren();
+    for (const path of data.pins.slice(0,3)) button(welcome,leaf(path),()=>openPath(path),path);
+    for (const path of data.recent.slice(0,3)) button(welcome,'Open '+leaf(path),()=>choose(path),path);
     const area = $('#bookmarks');
     area.replaceChildren();
     for (const [label,paths] of [['Pinned',data.pins],['Recent folders',data.recent]]) {
@@ -285,7 +289,8 @@ const workspace = (() => {
       ['Save',save],['Save all',saveAll],['Close tab',()=>closeTab(active)],
       ['Find and replace',()=>panel('#find',true)],['Settings',()=>panel('#settings',true)],
       ['View document',()=>setMode('read')],['Edit document',()=>{if(mode==='read') setMode('edit'); setWriting('');}],
-      ['Toggle source',toggleSource],['Previous versions',()=>$('#history').click()],
+      ['Toggle source',toggleSource],['Toggle split preview',toggleSplit],['Previous versions',()=>$('#history').click()],
+      ['Keyboard shortcuts',()=>$('#shortcutSettings').click()],['Document images',()=>$('#manageImages').click()],
       ['Recovery drafts',()=>$('#drafts').click()],
       ...['pdf','html','md'].map(k=>['Export '+k.toUpperCase(),()=>exportAs(k)]),
       ...bookmarks.recent.map(path=>['Open folder · '+path,()=>choose(path)])
@@ -356,5 +361,5 @@ const workspace = (() => {
     return true;
   }
   if (desktop) call('list').then(renderBookmarks);
-  return {sync,shortcut,pin,pinLabel,renamed};
+  return {sync,shortcut,pin,pinLabel,renamed,choose};
 })();

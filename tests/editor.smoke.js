@@ -22,13 +22,24 @@ const path = require('node:path');
       window.__TAURI__ = {core:{invoke: async (_, {msg}) => {
         if (msg.cmd === 'save') {
           window.writes.push(msg);
-          return window.conflict ? {conflict:true} : true;
+          await window.saveGate;
+          return window.conflict ? {conflict:true} : !window.failSave;
         }
         return null;
       }}};
     });
     await page.goto('https://markquill.test/index.html');
+    await page.getByRole('heading', {name:'MarkQuill', exact:true}).waitFor();
+    await page.getByRole('button', {name:'Explore a sample'}).click();
+    await page.locator('#doc h1').getByText('MarkQuill sample').waitFor();
+    await page.evaluate(() => closeTab(active));
     await page.evaluate(() => load('one.md','- [ ] test','','one.md'));
+    const stats = page.getByRole('button', {name:'Writing statistics, 1 word'});
+    await stats.click();
+    const details = page.getByRole('dialog', {name:'Writing statistics'});
+    assert.equal(await details.locator('#statReadingTime').textContent(), '1 min');
+    await page.keyboard.press('Escape');
+    assert(await stats.evaluate(button => button === document.activeElement));
     const box = page.locator('#doc input[type=checkbox]');
     await box.waitFor();
     assert(await box.isDisabled());
@@ -36,11 +47,22 @@ const path = require('node:path');
     await page.evaluate(() => {store.set('set-interactive','true'); return renderView()});
     await box.check();
     assert(await page.evaluate(() => T().dirty));
-    assert(await page.evaluate(() => saveTab()));
+    await page.evaluate(() => {
+      window.saveGate = new Promise(resolve => { window.releaseSave = resolve; });
+      window.pendingSave = saveTab();
+    });
+    const saving = page.getByRole('button', {name:'Saving…'});
+    assert(await saving.isDisabled());
+    assert(await page.evaluate(() => { window.releaseSave(); return window.pendingSave; }));
+    assert(await page.locator('#saveState').isHidden());
     assert.equal(await page.evaluate(() => writes[0].expected), '- [ ] test');
     await page.evaluate(() => reviewCopies(false));
     assert.equal(await page.locator('#copyPreview').textContent(),'- [ ] test');
     await page.locator('#copies button[autofocus]').click();
+    await page.evaluate(() => { window.failSave = true; changed('retry this'); return saveTab(); });
+    assert.match(await page.locator('#saveState').textContent(), /Save failed.*Retry/);
+    await page.evaluate(() => { window.failSave = false; return saveTab(); });
+    assert(await page.locator('#saveState').isHidden());
     await page.evaluate(() => {window.conflict=true; changed('unsaved'); return saves.save(T(),true)});
     assert(await page.evaluate(() => T().stale && T().dirty));
     await page.evaluate(async () => {newTab(); changed('untitled content'); await checkpoint(T())});
@@ -72,6 +94,10 @@ const path = require('node:path');
     assert.deepEqual(await page.evaluate(async () => (await archive.drafts()).map(r=>r.value)),['unsaved']);
     await page.evaluate(() => {
       window.__TAURI__.core.invoke = async (_, {msg}) => {
+        if (msg.cmd === 'asset') {
+          window.lastAsset = msg;
+          return {path:'thumb.png'};
+        }
         if (msg.cmd !== 'workspace') return null;
         if (msg.action === 'pick') return {recent:['/docs'],pins:[]};
         if (msg.action === 'scan') return {rows:msg.query
@@ -114,6 +140,102 @@ const path = require('node:path');
     await page.waitForFunction(()=>ready && mode==='source' && getSelection().toString()==='choose');
     await page.keyboard.press('Control+1');
     await page.waitForFunction(()=>getSelection().toString()==='choose' && mode==='read');
+
+    const split = page.getByRole('button', {name:'Split preview'});
+    await page.click('#mEdit');
+    await page.waitForFunction(() => ready && mode === 'source');
+    await page.keyboard.press('Control+3');
+    await page.waitForFunction(() => ready && mode === 'edit' && getSelection().toString() === 'choose');
+    await page.keyboard.press('Control+4');
+    assert.equal(await split.getAttribute('aria-pressed'), 'true');
+    assert(await page.locator('#editor').isVisible());
+    await page.locator('#doc h1').getByText('Title').waitFor();
+    assert(await page.evaluate(() => {
+      const edit = $('#editorPane').getBoundingClientRect(), preview = $('#out').getBoundingClientRect();
+      return preview.left >= edit.right && preview.top === edit.top;
+    }));
+    assert.equal(await page.evaluate(() => getSelection().toString()), 'choose');
+    await page.keyboard.type('inline update');
+    await page.waitForFunction(() => $('#doc').innerText.includes('inline update this'));
+
+    await page.keyboard.press('Control+3');
+    await page.waitForFunction(() => ready && mode === 'source');
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('## Live heading');
+    await page.locator('#doc h2').getByText('Live heading').waitFor();
+
+    await page.setViewportSize({width:640, height:700});
+    assert(await page.evaluate(() => {
+      const edit = $('#editorPane').getBoundingClientRect(), preview = $('#out').getBoundingClientRect();
+      return preview.top >= edit.bottom && preview.left === edit.left;
+    }));
+    const divider = page.getByRole('separator', {name:'Resize editor and preview'});
+    await divider.press('ArrowDown');
+    assert.equal(await divider.getAttribute('aria-valuenow'), '55');
+    assert.equal(await divider.getAttribute('aria-orientation'), 'horizontal');
+    await page.keyboard.press('Control+4');
+    assert.equal(await split.getAttribute('aria-pressed'), 'false');
+    assert(await page.locator('#out').isHidden());
+    assert(await page.evaluate(() => ready && mode === 'source'));
+    await page.keyboard.press('Control+1');
+    await page.locator('#doc h2').getByText('Live heading').waitFor();
+    assert(await page.locator('#editor').isHidden());
+    await split.click();
+    await page.waitForFunction(() => ready && mode === 'source' && isSplit());
+    await page.evaluate(() => load('next.md', '# Another document', '', '/docs/next.md'));
+    await page.locator('#doc h1').getByText('Another document').waitFor();
+    assert.equal(await page.locator('#doc h2').count(), 0);
+
+    await page.keyboard.press('Control+1');
+    await page.locator('#doc h1').getByText('Another document').waitFor();
+    await page.locator('.tab.cur').focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.locator('#doc h1').getByText('Title', {exact:true}).waitFor();
+    assert(await page.locator('.tab.cur').evaluate(tab => tab === document.activeElement));
+    await page.evaluate(() => getSelection().selectAllChildren($('#doc h1')));
+    await page.locator('#stats').click();
+    assert.equal(await page.locator('#statSelection').innerText(), '1');
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', {name:'Settings', exact:true}).click();
+    await page.getByText('Paper', {exact:true}).click();
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'paper');
+    await page.getByText('High contrast', {exact:true}).click();
+    assert.equal(await page.locator('html').getAttribute('data-tone'), 'dark');
+    await page.getByRole('button', {name:'Keyboard shortcuts'}).click();
+    const shortcut = page.getByRole('textbox', {name:'Split preview'});
+    await shortcut.press('Control+1');
+    assert.match(await page.locator('#shortcutFeedback').textContent(), /already in use/);
+    await shortcut.press('Control+Shift+7');
+    assert.equal(await shortcut.inputValue(), 'Ctrl+Shift+7');
+    await page.getByRole('button', {name:'Done', exact:true}).click();
+    await page.keyboard.press('Control+Shift+7');
+    await page.waitForFunction(() => isSplit() && ready);
+    await page.getByRole('button', {name:'Keyboard shortcuts'}).click();
+    await page.getByRole('button', {name:'Restore defaults'}).click();
+    assert.equal(await shortcut.inputValue(), 'Ctrl+4');
+    await page.getByRole('button', {name:'Done', exact:true}).click();
+    await page.keyboard.press('Control+1');
+    await page.route('**/thumb.png', route => route.fulfill({
+      contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect width="24" height="24" fill="navy"/></svg>'
+    }));
+    await page.route('**/missing.png', route => route.fulfill({status:404, body:''}));
+    await page.evaluate(() => load('photos.md', '![Example](thumb.png)\n\n![Missing](missing.png)', 'https://markquill.test/', '/docs/photos.md'));
+    await page.getByRole('button', {name:'Document images'}).click();
+    await page.waitForFunction(() => $('#imageStatus').textContent.includes('pixels'));
+    await page.getByRole('button', {name:'Actual size'}).click();
+    assert.equal(await page.getByRole('button', {name:'Actual size'}).getAttribute('aria-pressed'), 'true');
+    await page.locator('#imageList').selectOption({index:1});
+    await page.waitForFunction(() => $('#imageStatus').textContent === 'Image could not be loaded.');
+    const choosing = page.waitForEvent('filechooser');
+    await page.getByRole('button', {name:'Insert images…'}).click();
+    const picker = await choosing;
+    await picker.setFiles({name:'draft.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')});
+    await page.waitForFunction(() => T().value.includes('![draft](thumb.png)'));
+    assert.equal(await page.evaluate(() => lastAsset.doc), '/docs/photos.md');
+    await page.locator('#doc img[alt=draft]').waitFor();
+    await page.evaluate(() => discardDrafts());
     assert.deepEqual(errors,[]);
     console.log('Editor smoke passed');
   } finally { await browser.close(); }
