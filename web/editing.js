@@ -120,7 +120,33 @@ function pastedTable(text, csv = false) {
   return lines.join('\n');
 }
 
-if (typeof module !== 'undefined') module.exports = {locate,pastedTable,csvText};
+function writingStats(markdown) {
+  let fence;
+  const prose = [];
+  for (const line of markdown.split(/\r?\n/)) {
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (fence) {
+      if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) {
+        fence = undefined;
+      }
+    } else if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
+      fence = marker[1];
+      prose.push('');
+    } else {
+      prose.push(line);
+    }
+  }
+  const text = prose.join('\n');
+  const words = (text.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:['’-][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu) || []).length;
+  return {
+    words,
+    characters: markdown.length - (markdown.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g)?.length || 0),
+    paragraphs: text.split(/\n\s*\n/).filter(block => block.trim()).length,
+    readingMinutes: Math.ceil(words / 225)
+  };
+}
+
+if (typeof module !== 'undefined') module.exports = {locate,pastedTable,csvText,writingStats};
 else {
   const surface = $('#editor');
   // Column widths are local to this rendering. Markdown has no width syntax.

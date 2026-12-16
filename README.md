@@ -70,6 +70,11 @@ The builds are not code-signed yet, so the first launch shows a warning:
 - **View** (⌘1): read and copy. View is read-only by default. Turn on Interactive reading in Settings to tick task boxes. Replace All requires a writing mode.
 - **Edit** (⌘2): inline editing like a document. Type `/` on an empty line for the Quick Insert menu (headings, lists, tables, math, diagrams…), or after a space mid-line for inline items (link, image, inline math, date…).
 - **Source** (⌘3): raw Markdown. Writing modes: Standard, Source, Typewriter (caret line stays centred) and Focus (dims everything but the current block).
+- **Split preview** (⌘4): toggle a live rendered preview beside Edit or Source. In narrow windows the preview sits below the editor. Drag the divider or focus it and press an arrow key to resize the panes. Enable **Preview follows editor scrolling** in Settings to link their positions.
+
+**Welcome screen.** Start writing, open a file or folder, or explore a sample with a table, math and a diagram. The folder-capable desktop app also shows pinned documents and recent folders.
+
+**Writing statistics.** The status bar shows a live word count and save feedback. Click the count to see characters, paragraphs, the selected word count and estimated reading time at 225 words per minute. Settings includes a spell-check toggle.
 
 **Dates.** Insert today's date from the Insert menu or with `/date`. Pick the format in Settings (2026-09-30, 30/09/2026, 09/30/2026, Sep 30, 2026 and more); it's saved as plain text.
 
@@ -81,6 +86,7 @@ The builds are not code-signed yet, so the first launch shows a warning:
 - Tabs and windows: drag a tab to reorder it, or out of the window to move it to a new one. Your open files come back on the next launch.
 - Double-click a tab to rename the file on disk.
 - Paste, drop or attach images and files. They are copied into `./assets` (or `./images`) next to the document and never overwrite an existing file.
+- **Document images** in Settings and Commands lists the images referenced by the current document. Inspect each image at fit or actual size, see dimensions or load failures, and insert local images into a saved document.
 - Find & replace, with case-sensitive and regex options.
 - Links: web links open in your browser, links to other Markdown files open in a tab, and links to other files show them in Finder or Explorer.
 - Optional auto-save runs separately for each file on disk. If the saved text changed elsewhere, auto-save pauses. Use Save to save a copy, or refresh to load the disk version.
@@ -92,7 +98,7 @@ Drafts and versions are stored locally in IndexedDB, without additional encrypti
 
 **Export and copy.** Export to HTML (self-contained), PDF or Markdown. PDF export shows the pages as they'll print: pick the paper size (A4, Letter, Legal, A3, A5), orientation, margins, font size, line height, a header and page numbers. The PDF is saved directly, always in light colors. Copy as Markdown, rich text, HTML or plain text.
 
-**Appearance.** Auto/light/dark theme; sans, serif or mono text; size, line height and page width; code font, size, tab width and colors (GitHub, VS Code, Red Accent); plus your own CSS. All changes apply live.
+**Appearance.** Auto, Light, Dark, Paper, Nord, Midnight and High Contrast themes. Choose text and code fonts, size, line height, page width, tab width and syntax colors independently. Custom CSS applies live.
 
 ### Working with folders
 
@@ -109,6 +115,8 @@ In Edit mode, right-click a table cell to insert, move, delete, align or copy as
 
 On Windows and Linux, use **Ctrl** for ⌘, **Alt** for ⌥ and **Shift** for ⇧. The app shows them that way too.
 
+Open **Keyboard shortcuts** in Settings to change the shortcuts for modes, split preview, opening, saving, finding and tab actions. Use the arrow keys, Home or End on a focused document tab to navigate. Delete closes the focused document tab.
+
 | Action | Keys | | Action | Keys |
 |---|---|---|---|---|
 | View / Edit / Source | ⌘1 / ⌘2 / ⌘3 | | Open… | ⌘O |
@@ -120,6 +128,12 @@ On Windows and Linux, use **Ctrl** for ⌘, **Alt** for ⌥ and **Shift** for �
 | Duplicate block | ⇧⌘P | | New paragraph / delete block | ⇧⌘N / ⇧⌘D |
 
 The block shortcuts (headings, quote, lists, duplicate, new paragraph, delete) work in Edit mode.
+
+### Performance benchmark
+
+Install Microsoft Edge and run `npm install --no-save --package-lock=false playwright-core@1.66.0`, then `node tests/editor.bench.js`. The benchmark prints the browser version, CPU, median and maximum over seven samples per metric. It serves the bundled frontend locally and uses deterministic small and 1 MiB Markdown documents.
+
+On Windows x64 with an Intel Core i5-13420H and headless Edge 159, the median time to the welcome screen was 193 ms. Switching to a small tab took 35 ms, rendering a 1 MiB tab took 1.93 s, Source input reached the next frame in 11 ms, and split preview updated after 155 ms. These browser measurements exclude native startup and disk I/O.
 
 ## How it's built
 

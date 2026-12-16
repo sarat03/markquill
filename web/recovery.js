@@ -67,6 +67,9 @@ const saves = documentSaves({
     syncChrome();
     await Promise.all(pending);
   },
+  onStateChange(t) {
+    if (t === T()) syncStale();
+  },
   onError(error) {
     console.error(error);
     if (!$('#ask').open) ask('Save failed', 'Your edits are still open. Please retry.', ['OK']);
@@ -102,7 +105,7 @@ async function reviewCopies(drafts, startup = false) {
   $('#restoreCopy').onclick = async () => {
     const r = selected();
     dialog.close();
-    newTab({name:'Recovered ' + r.name, value:r.value, blank:false, dirty:true});
+    newTab({name:'Recovered ' + r.name, value:r.value, blank:false, dirty:true, recovered:true});
     const t = T();
     // Keep the original draft until a replacement is durable.
     holdDraft(t);

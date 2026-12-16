@@ -14,6 +14,11 @@
   --font:-apple-system,system-ui,sans-serif;--size:16px;--width:760px;--lh:1.6;--code-font:ui-monospace,Menlo,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;--code-size:14px;--tab:4;
   --gutter:clamp(16px,5vw,40px);accent-color:var(--accent)}
 :root[data-theme=dark]{--bg:#1d2125;--fg:#d1d5da;--mute:#8b949e;--line:#30363d;--panel:#171a1d;--hover:#2a2f35;--raised:#353b43;--accent:#4493f8;--accent-soft:#4493f833;--shadow:0 10px 30px #00000073,0 0 0 1px #ffffff14}
+:root[data-theme=paper]{--bg:#fcf7ec;--fg:#33291c;--mute:#695945;--line:#ded2bf;--panel:#f2e8d7;--hover:#e9ddc8;--raised:#fffaf0;--accent:#8a451f;--accent-soft:#8a451f20}
+:root[data-theme=nord]{--bg:#2e3440;--fg:#eceff4;--mute:#b6c4d6;--line:#4c566a;--panel:#272c36;--hover:#414b5e;--raised:#3b4252;--accent:#88c0d0;--accent-soft:#88c0d028}
+:root[data-theme=midnight]{--bg:#131923;--fg:#e3ebf7;--mute:#a3b2c9;--line:#33415a;--panel:#0d131c;--hover:#26344b;--raised:#202a3b;--accent:#a9b9ff;--accent-soft:#a9b9ff28}
+:root[data-theme=contrast]{--bg:#000;--fg:#fff;--mute:#eee;--line:#9b9b9b;--panel:#111;--hover:#292929;--raised:#181818;--accent:#ffec77;--accent-soft:#ffec7744}
+:root:is([data-theme=nord],[data-theme=midnight],[data-theme=contrast]){color-scheme:dark;--on-accent:#111}
 *{box-sizing:border-box}
 [data-os=win] *{scrollbar-width:thin} /* Windows draws wide classic scrollbars by default */
 html,body{height:100%}
@@ -27,7 +32,7 @@ svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 button,select,input[type=text],textarea{font:inherit;color:var(--fg)}
 button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--raised);cursor:pointer;white-space:nowrap;transition:background .12s,color .12s,border-color .12s}
 button:hover{background:var(--hover)}
-button.on,button.on:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+button.on,button.on:hover{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
 button.icon{width:30px;height:30px;padding:0;border:0;background:none;color:var(--mute);position:relative}
 button.icon:hover,button.icon[aria-expanded=true]{background:var(--hover);color:var(--fg)}
 select,input[type=text],textarea{width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
@@ -90,11 +95,22 @@ body.tree #side,#settings.open{display:flex}
 #newTab{flex:none;width:28px;height:28px;margin-bottom:6px}
 
 /* document */
-.body{flex:1;min-height:0;display:flex}
+.body{flex:1;min-height:0;display:flex;container-type:inline-size}
 main{flex:1;min-width:0;position:relative}
 #out{position:absolute;inset:0;overflow:auto;padding:48px var(--gutter) 30vh}
-#editor{height:100%}
-body.read #editor,body.edit #out,body.source #out{display:none}
+#editorPane,#editor{height:100%}
+body.read #editorPane,body:not(.read,.split) #out{display:none}
+body.split #editorPane{width:var(--split-size,50%)}
+body.split #out{left:var(--split-size,50%);border-left:1px solid var(--line)}
+body.split #empty{display:none}
+#splitDivider{display:none;position:absolute;z-index:2;top:0;bottom:0;width:10px;left:var(--split-size,50%);transform:translateX(-50%);cursor:col-resize;touch-action:none}
+body.split #splitDivider{display:block}
+#splitDivider:is(:hover,:focus-visible){background:var(--accent-soft)}
+@container (max-width:720px){
+  body.split #editorPane{width:100%;height:var(--split-size,50%)}
+  body.split #out{top:var(--split-size,50%);left:0;border-left:0;border-top:1px solid var(--line);padding-top:24px}
+  #splitDivider{top:var(--split-size,50%);bottom:auto;left:0;width:100%;height:10px;transform:translateY(-50%);cursor:row-resize}
+}
 #doc,.vditor-reset{font-family:var(--font)!important;font-size:var(--size)!important;line-height:var(--lh)!important;color:var(--fg)}
 #doc code,#doc pre,.vditor-reset code,.vditor-reset pre,.vditor-sv{font-family:var(--code-font)!important;tab-size:var(--tab)}
 /* code colors (Settings › Code): the text and background of code blocks and inline code */
@@ -102,23 +118,29 @@ body.read #editor,body.edit #out,body.source #out{display:none}
 .vditor-reset :not(pre)>code{background:var(--icode-bg)!important;color:var(--icode-fg)!important}
 /* the three code styles, each with a light and a dark variant: block bg / text, inline bg / text */
 :root{--code-bg:#f6f8fa;--code-fg:#1f2328;--icode-bg:#818b981f;--icode-fg:#1f2328}
-:root[data-theme=dark]{--code-bg:#161b22;--code-fg:#e6edf3;--icode-bg:#656c7633;--icode-fg:#e6edf3}
+:root[data-tone=dark]{--code-bg:#161b22;--code-fg:#e6edf3;--icode-bg:#656c7633;--icode-fg:#e6edf3}
 :root[data-code=vscode]{--code-bg:#1e1e1e;--code-fg:#d4d4d4;--icode-bg:#1e1e1e;--icode-fg:#d4d4d4}
 :root[data-code=red]{--code-bg:#f7f6f3;--code-fg:#37352f;--icode-bg:#87837826;--icode-fg:#eb5757}
-:root[data-code=red][data-theme=dark]{--code-bg:#252525;--code-fg:#e6e6e6;--icode-bg:#87837826;--icode-fg:#ff7369}
+:root[data-code=red][data-tone=dark]{--code-bg:#252525;--code-fg:#e6e6e6;--icode-bg:#87837826;--icode-fg:#ff7369}
 #doc pre code,.vditor-reset pre code,.vditor-sv{font-size:var(--code-size)!important}
 /* tables fit the column and wrap their cells instead of scrolling sideways, on screen and on paper (!important: Vditor's theme loads later).
    break-word, not anywhere: anywhere lets a narrow column shrink to one letter per line */
 .vditor-reset table{display:table!important;overflow:visible!important;width:auto!important;max-width:100%}
 .vditor-reset td,.vditor-reset th,.vditor-reset td code,.vditor-reset th code{white-space:normal!important;word-break:normal!important;overflow-wrap:break-word!important}
 #doc{max-width:var(--width);margin:0 auto;padding:0}
+#doc :is(h1,h2,h3),#editor .vditor-ir :is(h1,h2,h3){line-height:1.25;letter-spacing:-.015em;overflow-wrap:anywhere}
+#doc :is(h1,h2,h3):not(:first-child),#editor .vditor-ir :is(h1,h2,h3):not(:first-child){margin-block-start:1.4em}
+#doc p{overflow-wrap:break-word}
+#doc a,#editor .vditor-reset a{color:var(--accent)}
 /* empty document */
 #stale{position:fixed;left:50%;bottom:36px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:9px;background:var(--raised);color:var(--fg);box-shadow:var(--shadow);font-size:13px}
 #stale[hidden]{display:none}#stale button{border:0;border-radius:6px;padding:5px 10px;background:var(--accent);color:#fff;font:inherit;cursor:pointer}
 #empty{display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:60%;text-align:center;color:var(--mute);font-size:14px}
 #empty>svg{width:44px;height:44px;stroke-width:1.2;margin-bottom:8px;opacity:.7}
-#empty h2{margin:0;font-size:18px;font-weight:600;color:var(--fg)}#empty p{margin:0 0 14px}
+#empty h2{margin:0;font-size:clamp(26px,5vw,42px);letter-spacing:-.04em;font-weight:650;color:var(--fg)}#empty p{margin:0 0 18px}
 #empty .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#welcomeLinks{margin-top:10px}
+.swatches{flex-wrap:wrap}
 body.empty #empty{display:flex}body.empty #doc{display:none}
 
 /* editor (Vditor), themed through its own variables so it reads as part of the page.
@@ -149,8 +171,8 @@ body.left #doc{margin:0;max-width:none}
 body.left .vditor-ir .vditor-reset,body.left .vditor-wysiwyg .vditor-reset,body.left .vditor-sv{padding-left:var(--gutter)!important;padding-right:var(--gutter)!important}
 .vditor-outline{background:var(--panel)!important}
 /* focus mode: dim every block except the one holding the caret */
-body.focus .vditor-reset>*{opacity:.25;transition:opacity .15s}
-body.focus .vditor-reset>.md-active{opacity:1}
+body.focus #editor .vditor-reset>*{opacity:.25;transition:opacity .15s}
+body.focus #editor .vditor-reset>.md-active{opacity:1}
 
 /* block button: badge in the left margin of the caret's block; click for actions, drag to move */
 [hidden]{display:none!important}
@@ -207,10 +229,23 @@ body:not(.read) #find{top:52px} /* below the formatting toolbar */
 /* status bar */
 #status{flex:none;height:26px;display:flex;align-items:center;gap:16px;padding:0 12px;border-top:1px solid var(--line);color:var(--mute);font-size:12px}
 #saveState{display:none;flex:none;height:20px;padding:0 6px;margin:0 -10px 0 -6px;border:0;background:none;color:var(--fg);font-size:12px}
-#saveState.dirty{display:block}#saveState::before{content:"● ";color:var(--accent)}#saveState:hover{background:var(--hover)}
+#saveState.dirty,#saveState.failed,#saveState[aria-disabled="true"]{display:block}#saveState::before{content:"● ";color:var(--accent)}#saveState:hover{background:var(--hover)}
+#documentState:empty{display:none}
 #path{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:text;-webkit-user-select:text;cursor:copy}
 #path:hover{color:var(--fg)}#path.copied::after{content:" — Copied";color:var(--accent)}
-#stats{margin-left:auto;flex:none;font-variant-numeric:tabular-nums}
+#stats{margin-left:auto;flex:none;padding:0 6px;border:0;background:none;color:inherit;font:inherit;font-variant-numeric:tabular-nums}
+#stats:hover{background:var(--hover);color:var(--fg)}
+#writingStats dl{display:grid;grid-template-columns:1fr auto;gap:8px 16px}
+#writingStats dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#shortcutList label{display:grid;grid-template-columns:1fr minmax(100px,42%);gap:8px;align-items:center;margin:6px 0}
+#shortcutList input{width:100%;padding:4px 6px}
+#shortcutFeedback{min-height:1.4em}
+#imageDialog{width:min(700px,calc(100vw - 32px))}
+#imageDialog select{max-width:100%}
+#imageFrame{margin:10px 0;max-height:45vh;overflow:auto;background:var(--panel);text-align:center}
+#imageFrame img{display:block;margin:auto;width:auto;max-width:100%;max-height:45vh}
+#imageFrame.actual img{max-width:none;max-height:none}
+#imageSource{overflow-wrap:anywhere}
 
 /* menus and dialogs, macOS-style */
 .menu{display:none;position:fixed;min-width:200px;padding:5px;border-radius:9px;background:var(--raised);box-shadow:var(--shadow);z-index:300}
@@ -316,7 +351,8 @@ body>#sheets{display:none}
         <div class="seg modes" role="group" aria-label="Mode">
           <button id="mRead" class="on" title="View: read and copy without editing (⌘1)"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span>View</span></button>
           <button id="mEdit" title="Edit inline, like a document (⌘2). Type / for blocks."><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit</span></button>
-          </div>
+          <button id="mSplit" title="Split preview (⌘4)" aria-label="Split preview" aria-controls="out" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg><span>Split</span></button>
+        </div>
         <span class="sep"></span>
         <button id="open" class="icon" title="Open… (⌘O)" aria-label="Open file"><svg class="i" viewBox="0 0 24 24"><path d="m6 14 1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2a2 2 0 0 0 1.66.9H18a2 2 0 0 1 2 2v2"/></svg></button>
         <button id="save" class="icon" title="Save (⌘S)" aria-label="Save"><svg class="i" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></button>
@@ -328,16 +364,19 @@ body>#sheets{display:none}
     </header>
 
     <div class="body">
-      <main>
-        <div id="out"><article id="doc" class="vditor-reset"></article>
+      <main id="documentPanel">
+        <section id="out" aria-label="Rendered Markdown" tabindex="0"><article id="doc" class="vditor-reset"></article>
           <div id="empty">
             <svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>
-            <h2>Nothing here yet</h2>
-            <p>Start writing, open a Markdown file, or drop one onto the window.</p>
-            <div class="row"><button class="on" data-go="edit">Start writing <kbd>⌘2</kbd></button><button data-go="open">Open file… <kbd>⌘O</kbd></button></div>
+            <h2>MarkQuill</h2>
+            <p>Read and write Markdown.</p>
+            <div class="row"><button class="on" data-go="edit">Start writing</button><button data-go="open">Open file…</button><button data-go="folder" hidden>Open folder…</button></div>
+            <div class="row" id="welcomeLinks"><button data-go="sample">Explore a sample</button><button data-go="shortcuts">Keyboard shortcuts</button></div>
+            <div class="row" id="welcomeBookmarks" aria-label="Pinned files and recent folders"></div>
           </div>
-        </div>
-        <div id="editor"></div>
+        </section>
+        <div id="editorPane"><div id="editor"></div></div>
+        <div id="splitDivider" role="separator" aria-label="Resize editor and preview" aria-controls="editorPane out" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50" aria-orientation="vertical" tabindex="0"></div>
         <button id="blockBtn" hidden draggable="true" title="Click for block actions, drag to move" aria-label="Block actions" aria-haspopup="menu"></button>
         <div id="dropLine" hidden></div>
         <div id="find" role="search" aria-label="Find and replace">
@@ -357,7 +396,7 @@ body>#sheets{display:none}
       </main>
     </div>
 
-    <footer id="status"><span id="storageWarning" role="alert" hidden>Recovery storage unavailable</span><button id="saveState">Unsaved changes</button><nav id="crumbs" aria-label="Document location"></nav><span id="path" title="Click to copy path"></span><span id="stats"></span></footer>
+    <footer id="status"><span id="storageWarning" role="alert" hidden>Recovery storage unavailable</span><span id="documentState"></span><span id="saveAnnouncement" class="vh" role="status"></span><button id="saveState">Unsaved changes</button><nav id="crumbs" aria-label="Document location"></nav><span id="path" title="Click to copy path"></span><button id="stats" aria-haspopup="dialog" aria-controls="writingStats"></button></footer>
   </div>
 
   <aside id="settings" class="side" aria-label="Settings">
@@ -371,6 +410,10 @@ body>#sheets{display:none}
         <label class="sw"><input class="vh" type="radio" name="theme" data-k="theme" value=""><span class="thumb sys"></span>Auto</label>
         <label class="sw"><input class="vh" type="radio" name="theme" data-k="theme" value="light"><span class="thumb" style="--t-bg:#fff;--t-panel:#f7f7f8;--t-fg:#1f2328;--t-mute:#c8cbd0;--t-accent:#0969da"></span>Light</label>
         <label class="sw"><input class="vh" type="radio" name="theme" data-k="theme" value="dark"><span class="thumb" style="--t-bg:#1d2125;--t-panel:#171a1d;--t-fg:#d1d5da;--t-mute:#4a525b;--t-accent:#4493f8"></span>Dark</label>
+        <label class="sw"><input class="vh" type="radio" name="theme" data-k="theme" value="paper"><span class="thumb" style="--t-bg:#fcf7ec;--t-panel:#f2e8d7;--t-fg:#33291c;--t-mute:#695945;--t-accent:#8a451f"></span>Paper</label>
+        <label class="sw"><input class="vh" type="radio" name="theme" data-k="theme" value="nord"><span class="thumb" style="--t-bg:#2e3440;--t-panel:#272c36;--t-fg:#eceff4;--t-mute:#b6c4d6;--t-accent:#88c0d0"></span>Nord</label>
+        <label class="sw"><input class="vh" type="radio" name="theme" data-k="theme" value="midnight"><span class="thumb" style="--t-bg:#131923;--t-panel:#0d131c;--t-fg:#e3ebf7;--t-mute:#a3b2c9;--t-accent:#a9b9ff"></span>Midnight</label>
+        <label class="sw"><input class="vh" type="radio" name="theme" data-k="theme" value="contrast"><span class="thumb" style="--t-bg:#000;--t-panel:#111;--t-fg:#fff;--t-mute:#eee;--t-accent:#ffec77"></span>High contrast</label>
       </div>
 
       <h3>Text</h3>
@@ -402,8 +445,12 @@ body>#sheets{display:none}
 
 
       <h3>Editor</h3>
+      <button id="shortcutSettings">Keyboard shortcuts</button>
+      <button id="manageImages">Document images</button>
       <label class="toggle"><span>Outline<small>Table of contents beside the editor</small></span><input type="checkbox" class="switch" data-k="outline"></label>
       <label class="toggle"><span>Interactive reading<small>Allow task changes in View</small></span><input type="checkbox" class="switch" data-k="interactive"></label>
+      <label class="toggle"><span>Spell check</span><input type="checkbox" class="switch" data-k="spellcheck"></label>
+      <label class="toggle"><span>Preview follows editor scrolling</span><input type="checkbox" class="switch" data-k="follow-preview"></label>
       <label class="field"><span class="fl">History</span><select data-k="historyDays"><option value="0">Off (clear history)</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label>
       <button id="history">Previous versions</button> <button id="drafts">Recovery drafts</button>
       <label class="field"><span class="fl">Auto-save</span><select data-k="autosave"><option value="0">Off</option><option value="2">2 s after typing</option><option value="10">10 s after typing</option><option value="30">30 s after typing</option></select></label>
@@ -432,6 +479,39 @@ body>#sheets{display:none}
 <pre id="copyPreview"></pre><form method="dialog" class="row">
 <button type="button" id="discardCopy">Delete draft</button><button type="button" id="restoreCopy">Open as copy</button><button autofocus>Close</button></form></dialog>
 <dialog id="ask"><form method="dialog"><h3></h3><p></p><div class="row"></div></form></dialog>
+<dialog id="shortcutDialog" aria-labelledby="shortcutTitle">
+  <form method="dialog">
+    <h3 id="shortcutTitle">Keyboard shortcuts</h3>
+    <p id="shortcutInstructions"></p>
+    <div id="shortcutList"></div>
+    <p id="shortcutFeedback" role="status"></p>
+    <div class="row"><button id="shortcutReset" type="button">Restore defaults</button><button autofocus>Done</button></div>
+  </form>
+</dialog>
+<dialog id="imageDialog" aria-labelledby="imageTitle">
+  <form method="dialog">
+    <h3 id="imageTitle">Document images</h3>
+    <select id="imageList" aria-label="Image"></select>
+    <div id="imageFrame" tabindex="0" role="region" aria-label="Image preview"></div>
+    <p id="imageSource"></p>
+    <p id="imageStatus" role="status"></p>
+    <div class="row"><button id="imageZoom" type="button" aria-pressed="false">Actual size</button><button id="insertImages" type="button">Insert images…</button><button autofocus>Done</button></div>
+  </form>
+</dialog>
+<input id="imagePicker" type="file" accept="image/*" multiple hidden>
+<dialog id="writingStats" aria-labelledby="writingStatsTitle">
+  <form method="dialog">
+    <h3 id="writingStatsTitle">Writing statistics</h3>
+    <dl>
+      <dt>Words</dt><dd id="statWords"></dd>
+      <dt>Characters in Markdown</dt><dd id="statCharacters"></dd>
+      <dt>Paragraphs</dt><dd id="statParagraphs"></dd>
+      <dt>Estimated reading time</dt><dd id="statReadingTime"></dd>
+      <dt id="statSelectionLabel" hidden>Words in selection</dt><dd id="statSelection" hidden></dd>
+    </dl>
+    <div class="row"><button autofocus>Close</button></div>
+  </form>
+</dialog>
 <div id="drop"></div>
 <dialog id="xp" aria-labelledby="xpTitle">
   <div class="xs">
@@ -482,9 +562,13 @@ const DEFAULTS = {historyDays: 30, size: 16, lh: 1.6, width: 760, 'code-size': 1
   paper: 'a4', orient: 'portrait', xsize: 11, xlh: 1.5, numbers: 'none'}; // the last row: PDF export
 const opt = k => store.get('set-' + k) ?? String(DEFAULTS[k] ?? '');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-if (!['', 'light', 'dark'].includes(opt('theme'))) store.set('set-theme', ''); // Material / One Dark were removed: back to Auto
+if (!['', 'light', 'dark', 'paper', 'nord', 'midnight', 'contrast'].includes(opt('theme'))) store.set('set-theme', '');
 const themeName = () => opt('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-const dark = () => themeName() !== 'light';
+const dark = () => !['light', 'paper'].includes(themeName());
+function applyTheme(){
+  document.documentElement.dataset.theme = themeName();
+  document.documentElement.dataset.tone = dark() ? 'dark' : 'light';
+}
 const icon = d => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
 const ICON = {x: '<path d="M18 6 6 18M6 6l12 12"/>', calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>', plus: '<path d="M12 5v14M5 12h14"/>', chev: '<path d="m9 18 6-6-6-6"/>',
   file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
@@ -525,7 +609,9 @@ const ICON = {x: '<path d="M18 6 6 18M6 6l12 12"/>', calendar: '<rect x="3" y="4
 
 // ---- tab state: every open document is a tab {name, path, base, value, dirty, handle} ----
 let tabs = [], active = 0, editor = null, editorTab = null, ready = false, mode = 'read';
+let splitPreview = false, previewTimer, renderRequest = 0;
 const T = () => tabs[active];
+const isSplit = () => splitPreview && mode !== 'read';
 
 // CommonMark + GFM (tables, tasks, strike, autolinks), footnotes, [toc], ==mark==, ^sup^, ~sub~,
 // $KaTeX$, YAML front matter, raw HTML (sanitized), and ```mermaid / flowchart / markmap (graphviz, echarts, abc, smiles, wavedrom and plantuml engines are left out to keep the app small).
@@ -550,19 +636,30 @@ function themeCss(){
   return new Promise(r => { link.addEventListener('load', r, {once: true}); link.addEventListener('error', r, {once: true}); setTimeout(r, 1500); });
 }
 async function renderView(){
-  document.body.classList.toggle('empty', !QL && !T().value.trim());
+  const request = ++renderRequest, tab = T(), split = isSplit();
+  document.body.classList.toggle('empty', !QL && !tab.value.trim());
   applyCodeTheme();
   await themeCss();
-  return new Promise(after => Vditor.preview($('#doc'), T().value, {cdn: CDN, mode: dark() ? 'dark' : 'light', theme: theme(), hljs: hlOpts(), markdown: markdown(), math: {engine: 'KaTeX'}, lang: 'en_US', after: () => {
-    for (const b of $('#doc').querySelectorAll('li.vditor-task > input')) b.disabled = QL || opt('interactive') !== 'true';
-    after();
-  }}));
+  const isCurrent = () => request === renderRequest && T() === tab && (split ? isSplit() : mode === 'read');
+  if (!isCurrent()) return false;
+  // Vditor attaches listeners to each preview target. Use a fresh article for each render.
+  const out = $('#out'), scrollTop = out.scrollTop;
+  const previous = $('#doc'), doc = previous.cloneNode(false);
+  previous.replaceWith(doc);
+  await Vditor.preview(doc, tab.value, {cdn: CDN, mode: dark() ? 'dark' : 'light', theme: theme(), hljs: hlOpts(), markdown: markdown(), math: {engine: 'KaTeX'}, lang: 'en_US', after: () => {
+    for (const b of doc.querySelectorAll('li.vditor-task > input')) b.disabled = split || QL || opt('interactive') !== 'true';
+  }});
+  if (!isCurrent()) return false;
+  if (split) {
+    out.scrollTop = scrollTop;
+    followEditorScroll();
+  }
+  return true;
 }
-$('#empty').addEventListener('click', e => {
-  const go = e.target.closest('[data-go]')?.dataset.go;
-  if (go === 'edit') setMode('edit'); else if (go === 'open') $('#open').click();
-});
-
+function schedulePreview(){
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => { if (isSplit()) renderView(); }, 150);
+}
 // ---- Edit (inline WYSIWYG) and Source (raw markdown) modes ----
 // ponytail: one editor instance re-created per tab switch; per-tab undo history is lost on switch. Keep one Vditor per tab if that matters.
 function createEditor(kind){
@@ -580,7 +677,12 @@ function createEditor(kind){
     hint: {emoji: {}}, // no ":" emoji picker; "/" is the Quick Insert palette below
     upload: {multiple: true, handler: saveAssets},
     input: v => changed(tidyTasks(v), tab),
-    after: () => { ready = true; editor.focus(); restoreScroll(); restoreSelection(tab); },
+    after: () => {
+      ready = true;
+      editor.vditor[kind].element.spellcheck = opt('spellcheck') === 'true';
+      restoreScroll();
+      if (!document.activeElement?.closest('[role=tab]')) { editor.focus(); restoreSelection(tab); }
+    },
   });
 }
 // the code block language picker: common languages first, then the rest highlight.js knows (once it has loaded); no diagram types
@@ -630,7 +732,7 @@ function insertBlockHere(label){
   putBlock(el, it, el.tagName === 'P' && !el.textContent.trim());
 }
 // writing mode: one at a time, picked from the dropdown at the end of the formatting row
-const WRITING = [['', 'Standard mode', ICON.para], ['source', 'Source mode', ICON.code, '⌘3'], ['typewriter', 'Typewriter mode', ICON.typewriter], ['focus', 'Focus mode', ICON.focus]];
+const WRITING = [['', 'Standard mode', ICON.para], ['source', 'Source mode', ICON.code], ['typewriter', 'Typewriter mode', ICON.typewriter], ['focus', 'Focus mode', ICON.focus]];
 let writingMode = opt('writing');
 const writing = () => writingMode;
 function setWriting(k){
@@ -643,7 +745,7 @@ function writingTool(){
   const [, name, ic] = WRITING.find(w => w[0] === writing()) || WRITING[0];
   return {name: 'wm', tip: 'Writing mode', icon: `${icon(ic)}<span>${name}</span>${icon(ICON.down)}`, click(){
     const r = document.querySelector('.vditor-toolbar [data-type=wm]').getBoundingClientRect();
-    showMenu(r.left, r.bottom + 4, WRITING.map(([k, name, ic, key]) => [name, () => setWriting(k), {icon: ic, key, check: k === writing()}]));
+    showMenu(r.left, r.bottom + 4, WRITING.map(([k, name, ic]) => [name, () => setWriting(k), {icon: ic, key: k === 'source' ? shortcutGlyphs(shortcutBinding('source')) : '', check: k === writing()}]));
   }};
 }
 // ---- task lists: `- [ ] item` lines, outside fenced code (the same ones the renderer turns into checkboxes) ----
@@ -660,8 +762,8 @@ function eachTask(md, fn){ // fn(line, n) -> new line; n counts task lines in do
 const tidyTasks = md => eachTask(md, l => l.replace(TASK, (_, a, x) => `${a}${x.toLowerCase()}] `));
 const editorMd = () => tidyTasks(editor.getValue());
 // View mode: ticking a box writes it back to the file (MarkText behaviour)
-$('#doc').addEventListener('change', e => {
-  if (QL || opt('interactive') !== 'true') return;
+$('#out').addEventListener('change', e => {
+  if (mode !== 'read' || QL || opt('interactive') !== 'true') return;
   const boxes = [...$('#doc').querySelectorAll('li.vditor-task > input[type=checkbox]')], i = boxes.indexOf(e.target);
   if (i < 0) return;
   e.target.closest('li').classList.toggle('vditor-task--done', e.target.checked);
@@ -675,6 +777,7 @@ function changed(v, t = T()){
   if (v !== t.value) t.selection = null;
   t.value = v;
   if (!t.dirty) { t.dirty = true; syncChrome(); } else if (t === T()) stats();
+  if (t === T() && isSplit()) schedulePreview();
   scheduleAutosave(t);
 }
 
@@ -905,18 +1008,38 @@ $('#slash').addEventListener('click', e => { if (e.target.closest('button')) pic
 
 // ---- Assets: pasted / dropped / uploaded images go next to the document ----
 // ---- Attachments: pasted / dropped / attached files are copied next to the document; images embed, other files link ----
-async function saveAssets(files){
+async function saveAssets(files, append = false){
   if (!native) return 'Attachments work in the MarkQuill app.';
+  const tab = T(), targetEditor = editor, path = tab.path;
+  if (!path) return 'Save the document before attaching files.';
+  const sameTarget = () => T() === tab && tab.path === path && (append ? mode === 'read' : ready && editor === targetEditor && editorTab === tab);
   const lines = [];
+  let error = null;
   for (const f of files) {
-    const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(f); });
-    const res = await native.postMessage({cmd: 'asset', doc: T().path, name: f.name || 'image.png', data, folder: opt('assets') || 'assets'});
-    if (res.error) return res.error;
-    const label = esc((f.name || 'image').replace(/\.\w+$/, '').replace(/[\[\]]/g, ''));
-    lines.push(f.type.startsWith('image/') ? `![${label}](${res.path})` : `[${esc(f.name)}](${res.path})`);
+    try {
+      const data = await new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(fr.result.split(',')[1]);
+        fr.onerror = reject;
+        fr.readAsDataURL(f);
+      });
+      if (!sameTarget()) return 'The active document changed during the attachment.';
+      const res = await native.postMessage({cmd: 'asset', doc: path, name: f.name || 'image.png', data, folder: opt('assets') || 'assets'});
+      if (!res?.path) { error = res?.error || 'Could not attach the file.'; break; }
+      const label = esc((f.name || 'image').replace(/[\\\[\]]/g, '').replace(/\.[^.]+$/, ''));
+      lines.push(f.type.startsWith('image/') ? `![${label}](${res.path})` : `[${label}](${res.path})`);
+    } catch {
+      error = 'Could not attach the file.';
+      break;
+    }
   }
-  editor.insertValue(lines.join('\n'));
-  return null;
+  if (lines.length) {
+    const links = lines.join('\n');
+    if (!sameTarget()) return 'The active document changed during the attachment.';
+    if (append) { changed(tab.value + (tab.value.trim() ? '\n\n' : '') + links + '\n', tab); await renderView(); }
+    else targetEditor.insertValue(links);
+  }
+  return error;
 }
 
 // ---- updates: compare with the latest GitHub release and link to its installers ----
@@ -980,15 +1103,52 @@ async function setMode(m, keepPlace = true){
   commit();
   $('#fall').disabled = $('#fr').disabled = m === 'read';
   mode = m; block = null; placeBlockBtn(); closeSlash();
+  saveState();
   for (const c of ['read', 'edit', 'source']) document.body.classList.toggle(c, c === m);
   document.body.classList.toggle('ql', QL);
+  clearTimeout(previewTimer);
+  syncSplit();
   for (const [id, on] of [['#mRead', m === 'read'], ['#mEdit', m !== 'read']]) {
     $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on);
   }
-  if (m === 'read') { editorTab = null; await renderView(); restoreScroll(); restoreSelection(T()); } else createEditor(m === 'edit' ? 'ir' : 'sv');
+  if (m === 'read') {
+    editorTab = null;
+    if (await renderView()) { restoreScroll(); restoreSelection(T()); }
+  } else {
+    createEditor(m === 'edit' ? 'ir' : 'sv');
+    if (isSplit()) {
+      if (!keepPlace) $('#out').scrollTop = 0;
+      await renderView();
+    }
+  }
 }
 $('#mRead').onclick = () => setMode('read');
 $('#mEdit').onclick = () => setMode('edit');
+function syncSplit(){
+  document.body.classList.toggle('split', isSplit());
+  $('#mSplit').classList.toggle('on', isSplit());
+  $('#mSplit').setAttribute('aria-pressed', isSplit());
+}
+function followEditorScroll(e){
+  if (!isSplit() || opt('follow-preview') !== 'true') return;
+  const input = scroller(), out = $('#out');
+  if (!input || (e && e.target !== input)) return;
+  const extent = input.scrollHeight - input.clientHeight;
+  out.scrollTop = (extent > 0 ? input.scrollTop / extent : 0) * (out.scrollHeight - out.clientHeight);
+}
+$('#editor').addEventListener('scroll', followEditorScroll, true);
+function toggleSplit(){
+  if (QL) return;
+  splitPreview = !isSplit();
+  if (mode === 'read') return setMode('edit');
+  syncSplit();
+  clearTimeout(previewTimer);
+  if (isSplit()) {
+    commit();
+    return renderView();
+  }
+}
+$('#mSplit').onclick = toggleSplit;
 // ⌘3: from View, write in source; while writing, flip source on/off
 function toggleSource(){
   const to = mode === 'read' || writing() !== 'source' ? 'source' : '';
@@ -1006,14 +1166,14 @@ function switchTo(i){
   commit();
   active = Math.max(0, Math.min(i, tabs.length - 1));
   syncChrome();
-  setMode(mode, false);
+  return setMode(mode, false);
 }
 const pristine = t => t && t.blank && !t.dirty; // an untouched new/welcome tab
 // Called by the host (and by drag-and-drop / Open) with a file's contents. Reuses the tab if the file is already open.
 function load(name, text, dir = '', path = '', dirty = false, baseline = text, draftId = null){
   const open = path ? tabs.findIndex(t => t.path === path) : -1;
   if (open >= 0) return switchTo(open);
-  const t = {name, value: text, base: dir, path, dirty, baseline, draftId, blank: false};
+  const t = {name, value: text, base: dir, path, dirty, baseline, draftId, recovered: dirty && Boolean(draftId), blank: false};
 
   if (pristine(T())) { tabs[active] = {...T(), ...t, selection:null}; editorTab = null; switchTo(active); } // replace an empty/welcome tab
   else newTab(t);
@@ -1083,18 +1243,26 @@ function renameTab(t){
   input.onblur = () => finish(true);
 }
 function renderTabs(){
+  const focused = document.activeElement?.matches('#tabs [role=tab]');
   $('#tabs').innerHTML = tabs.map((t, i) =>
-    `<div class="tab${i === active ? ' cur' : ''}${t.dirty ? ' dirty' : ''}" draggable="true" data-i="${i}" title="${esc(t.path || t.name)}" role="tab" aria-selected="${i === active}">` +
+    `<div class="tab${i === active ? ' cur' : ''}${t.dirty ? ' dirty' : ''}" draggable="true" data-i="${i}" title="${esc(t.path || t.name)}" role="tab" tabindex="${i === active ? 0 : -1}" aria-controls="documentPanel" aria-selected="${i === active}">` +
     `<span class="tn">${esc(t.name)}</span><button class="x" data-close="${i}" aria-label="Close ${esc(t.name)}">${icon(ICON.x)}</button></div>`).join('') +
-    `<button id="newTab" class="icon" title="${keyText('New tab (⌘T)')}" aria-label="New tab">${icon(ICON.plus)}</button>`;
+    `<button id="newTab" class="icon" title="New tab (${shortcutLabel(shortcutBinding('newTab'))})" aria-label="New tab">${icon(ICON.plus)}</button>`;
   $('#tabs .cur')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  if (focused) $('#tabs .cur')?.focus();
 }
 // title bar, dirty dot, session restore: the host keeps what it needs from this one message
 function syncChrome(){
-  renderTabs(); renderSide(); stats(); saveState(); syncStale(); workspace.sync();
+  renderTabs(); renderSide(); stats(); syncStale(); workspace.sync();
   if (native && !QL) native.postMessage({cmd: 'state', title: T().name, path: T().path, dirty: tabs.some(t => t.dirty), paths: tabs.map(t => t.path).filter(Boolean)});
 }
 const tabsEl = $('#tabs');
+tabsEl.addEventListener('keydown', e => {
+  if (!e.target.matches('[role=tab]')) return;
+  const next = {ArrowLeft:(active - 1 + tabs.length) % tabs.length, ArrowRight:(active + 1) % tabs.length, Home:0, End:tabs.length - 1};
+  if (Object.hasOwn(next,e.key)) { e.preventDefault(); switchTo(next[e.key]); }
+  else if (e.key === 'Delete') { e.preventDefault(); closeTab(active); }
+});
 tabsEl.addEventListener('click', e => {
   if (e.target.closest('#newTab')) return newTab();
   const x = e.target.closest('[data-close]'); if (x) return closeTab(+x.dataset.close);
@@ -1203,20 +1371,39 @@ function ask(title, msg, buttons){
   });
 }
 
-// ---- status bar: save state on the left, word counter on the right ----
 function stats(){
-  const v = T().value, t = v.replace(/```[\s\S]*?```/g, ' ');
-  const words = (t.match(/[\p{L}\p{N}'’-]+/gu) || []).length;
-  const paras = v.split(/\n\s*\n/).filter(s => s.trim()).length;
-  $('#stats').textContent = `${words.toLocaleString()} words · ${v.length.toLocaleString()} characters · ${paras} paragraphs`;
+  const {words, characters, paragraphs, readingMinutes} = writingStats(T().value);
+  const wordCount = `${words.toLocaleString()} ${words === 1 ? 'word' : 'words'}`;
+  $('#stats').textContent = wordCount;
+  $('#stats').setAttribute('aria-label', `Writing statistics, ${wordCount}`);
+  $('#statWords').textContent = words.toLocaleString();
+  $('#statCharacters').textContent = characters.toLocaleString();
+  $('#statParagraphs').textContent = paragraphs.toLocaleString();
+  $('#statReadingTime').textContent = `${readingMinutes.toLocaleString()} min`;
 }
+$('#stats').onclick = () => {
+  const selection = getSelection(), root = selectionRoot();
+  const hasSelection = !selection.isCollapsed && (root?.contains(selection.anchorNode) || $('#doc').contains(selection.anchorNode));
+  const selected = hasSelection ? selection.toString() : '';
+  $('#statSelectionLabel').hidden = $('#statSelection').hidden = !selected;
+  $('#statSelection').textContent = selected ? writingStats(selected).words.toLocaleString() : '';
+  $('#writingStats').showModal();
+};
 function saveState(){
   const t = T(), el = $('#saveState');
-  el.classList.toggle('dirty', t.dirty); el.title = keyText('Save (⌘S)');
+  el.classList.toggle('dirty', t.dirty); el.title = `Save (${shortcutLabel(shortcutBinding('save'))})`;
+  el.classList.toggle('failed', t.saveFailed === true);
+  const label = t.saving ? 'Saving…' : t.stale ? 'File changed externally' : t.saveFailed ? 'Save failed · Retry' : t.dirty ? 'Unsaved changes' : '';
+  el.textContent = label;
+  const state = t.stale && !t.dirty ? label : mode === 'read' && opt('interactive') !== 'true' ? 'Read-only' : t.recovered && t.dirty ? 'Recovered draft' : !t.dirty && t.path ? 'Saved' : '';
+  $('#documentState').textContent = state;
+  const announcement = label || state;
+  if ($('#saveAnnouncement').textContent !== announcement) $('#saveAnnouncement').textContent = announcement;
+  el.setAttribute('aria-disabled', Boolean(t.saving));
   $('#path').textContent = t.path;
   $('#save').classList.toggle('dirty', t.dirty);
 }
-$('#saveState').onclick = () => T().dirty && save();
+$('#saveState').onclick = () => (T().dirty || T().saveFailed) && !T().saving && save();
 $('#path').onclick = e => { // click copies; drag still selects part of it
   if (!T().path || !getSelection().isCollapsed) return;
   copy({text: T().path});
@@ -1286,7 +1473,7 @@ const defangObserver = new MutationObserver(ms => { for (const m of ms) {
   if (m.type === 'attributes') { if (m.target.isConnected) defang(m.target); continue; }
   for (const n of m.addedNodes) if (n.nodeType === 1) { n.querySelectorAll('*').forEach(defang); defang(n); }
 }});
-for (const id of ['#doc', '#editor', '#xsrc']) defangObserver.observe($(id), {subtree: true, childList: true, attributes: true});
+for (const id of ['#out', '#editor', '#xsrc']) defangObserver.observe($(id), {subtree: true, childList: true, attributes: true});
 </script>
 <script src="reliability.js"></script>
 <script src="recovery.js"></script>
@@ -1302,7 +1489,7 @@ setInterval(async () => {
   if (m == null || t.saving || t.stale) return; // missing file, or a host without the command
   if (t.mtime === undefined) t.mtime = m; else if (m !== t.mtime) { t.stale = m; if (t === T()) syncStale(); }
 }, 2000);
-function syncStale(){ $("#stale").hidden = !T().stale; }
+function syncStale(){ $('#stale').hidden = !T().stale; saveState(); }
 $('#stale button').onclick = async () => {
   const t = T();
   if (t.dirty && (await ask(`Discard your changes to ${t.name}?`, 'The file changed on disk. Refreshing loads that version.', ['Refresh', 'Cancel'])) !== 0) return;
@@ -1312,7 +1499,7 @@ $('#stale button').onclick = async () => {
   if (typeof text !== 'string' || revision !== t.revision || t.saving || t !== T()) return;
   saves.cancel(t);
   forget(t);
-  Object.assign(t, {value:text, baseline:text, dirty:false, mtime:undefined, stale:0});
+  Object.assign(t, {value:text, baseline:text, dirty:false, saveFailed:false, recovered:false, mtime:undefined, stale:0});
   editorTab = null; switchTo(active);
 };
 // used by the host before closing a window / quitting
@@ -1408,7 +1595,7 @@ async function exportAs(v){
   if (v === 'html') {
     let css = '';
     for (const s of document.styleSheets) try { css += [...s.cssRules].map(r => r.cssText).join('\n'); } catch {}
-    download(name + '.html', `<!doctype html><html data-theme="${themeName()}"><meta charset="utf-8"><title>${esc(name)}</title><style>${css}</style><body style="height:auto;display:block;overflow:auto;padding:48px 16px"><article id="doc" class="vditor-reset" style="${document.documentElement.style.cssText}">${html}</article>`, 'text/html');
+    download(name + '.html', `<!doctype html><html data-theme="${themeName()}" data-tone="${dark() ? 'dark' : 'light'}"><meta charset="utf-8"><title>${esc(name)}</title><style>${css}</style><body style="height:auto;display:block;overflow:auto;padding:48px 16px"><article id="doc" class="vditor-reset" style="${document.documentElement.style.cssText}">${html}</article>`, 'text/html');
   }
   if (v === 'c-html') copy({text: html});
   if (v === 'c-text') copy({text: $('#doc').innerText});
@@ -1584,7 +1771,7 @@ document.querySelectorAll('#settings [data-k]').forEach(el => {
     const v = box ? String(el.checked) : el.value;
     store.set('set-' + k, v);
     if (out) out.textContent = v + u;
-    if (k === 'theme') document.documentElement.dataset.theme = themeName();
+    if (k === 'theme') applyTheme();
     else if (k === 'css') $('#userCss').textContent = v;
     else if (k === 'align') { document.body.classList.toggle('left', v === 'left'); $('[data-k=width]').disabled = v === 'left'; }
     else if (k === 'code-colors') document.documentElement.dataset.code = v;
@@ -1592,12 +1779,12 @@ document.querySelectorAll('#settings [data-k]').forEach(el => {
     // theme, code colors and outline need a re-render. Everything else is CSS and updates instantly.
     if (rerender && k === 'historyDays') archive.prune(+v).catch(storageError);
     if (rerender && k === 'autosave') tabs.forEach(t => t.dirty && saves.schedule(t));
-    if (rerender && ['interactive', 'theme', 'code-colors', 'outline'].includes(k)) setMode(mode);
+    if (rerender && ['interactive', 'theme', 'code-colors', 'outline', 'spellcheck'].includes(k)) setMode(mode);
   };
   el.addEventListener(box || radio || el.tagName === 'SELECT' ? 'change' : 'input', () => apply(true));
   if (!radio || el.checked) apply(false); // a radio group applies once, through its checked option
 });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!opt('theme')) { document.documentElement.dataset.theme = themeName(); setMode(mode); } });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!opt('theme')) { applyTheme(); setMode(mode); } });
 
 // ---- shortcuts (⌘ on macOS, Ctrl elsewhere) ----
 addEventListener('keydown', e => {
@@ -1625,21 +1812,22 @@ addEventListener('keydown', e => {
   if (e.key === 'a' && mode === 'read' && !e.target.closest?.('input,textarea,[contenteditable]')) { // select the document, not the app around it
     e.preventDefault(); return getSelection().selectAllChildren($('#doc'));
   }
-  const k = {s: save, o: () => $('#open').click(), f: () => panel('#find', true), '\\': toggleTree, t: () => newTab(), w: () => closeTab(active), n: () => native?.postMessage({cmd: 'newWindow'}),
-    ',': () => panel('#settings'), 1: () => setMode('read'), 2: () => setMode('edit'), 3: toggleSource}[e.key];
+  if (runDocumentShortcut(e)) return;
+  const k = {'\\': toggleTree, n: () => native?.postMessage({cmd: 'newWindow'}), ',': () => panel('#settings')}[e.key];
   if (k) { e.preventDefault(); k(); }
 }, true);
 $('#fq').addEventListener('keydown', e => { if (e.key === 'Enter') $('#fnext').click(); });
 
-const WELCOME = keyText(`# Welcome to MarkQuill
+const WELCOME = `# MarkQuill sample
 
 You're in **View mode**: select and copy freely, nothing changes.
 
-- **Edit** (⌘2) edits inline like Typora. Type \`/\` on an empty line to insert any block. Paste, drop or attach images and files.
-- **Blocks**: click the badge in a block's margin (¶, H1…) to duplicate it, turn it into another kind or delete it; its menu lists the shortcuts. Drag the badge to move the block.
-- **Source** (⌘3) switches writing to raw markdown. Pick Standard, Source, Typewriter or Focus mode from the dropdown at the end of the formatting row.
-- **Tabs**: ⌘T new tab, ⌘W close, Ctrl+Tab to switch. Double-click a tab to rename the file, drag to reorder, right-click to move it to a new window.
-- **Settings** (⌘,) has themes, text and code styles, auto-save and more. Changes apply live.
+| Mode | What you can do |
+| --- | --- |
+| View | Read and copy the rendered document |
+| Edit | Write inline and type \`/\` on an empty line to insert a block |
+| Source | Edit the raw Markdown |
+| Split | Preview the rendered document as you write |
 
 Math $E = mc^2$, ==highlight==, H~2~O, x^2^, footnotes[^1], and diagrams:
 
@@ -1649,15 +1837,15 @@ graph LR
 \`\`\`
 
 [^1]: Like this one.
-`);
+`;
 // Welcome on the first launch only; after an update, the release notes (START is set by the Tauri host)
 </script>
 <script src="editing.js"></script>
 <script src="workspace.js"></script>
+<script src="polish.js"></script>
 <script>
 const START = QL || FRESH ? '' : window.START ?? (window.__TAURI__ ? '' : 'welcome'); // the Swift app and the browser keep the welcome page
-if (START === 'welcome') newTab({name: 'Welcome.md', value: WELCOME, blank: !window.__TAURI__}); // Tauri shows it once: a file opened now goes beside it
-else if (START === 'changelog') whatsNew();
+if (START === 'changelog') whatsNew();
 else newTab();
 async function whatsNew(){
   newTab({name: "What's new.md", value: "# What's new in MarkQuill\n\nLoading the release notes…\n", blank: false});
