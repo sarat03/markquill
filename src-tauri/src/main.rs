@@ -45,12 +45,21 @@ fn st(app: &AppHandle) -> std::sync::MutexGuard<'_, Inner> {
 }
 
 mod workspace;
+#[cfg(windows)]
+mod preview;
 
 #[tauri::command]
 async fn native(w: WebviewWindow, msg: Value) -> Value {
     let s = |k: &str| msg[k].as_str().unwrap_or("").to_string();
     let app = w.app_handle();
+    #[cfg(windows)]
+    if w.label() == preview::LABEL {
+        if s("cmd") == "dismissPreview" { let _ = w.destroy(); }
+        return Value::Null;
+    }
     match s("cmd").as_str() {
+        #[cfg(windows)]
+        "previewSettings" => return preview::settings(app, &msg),
         "state" => {
             let dirty = msg["dirty"].as_bool().unwrap_or(false);
             let title = if s("title").is_empty() { APP_NAME.into() } else { s("title") };
@@ -533,6 +542,9 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             let files: Vec<PathBuf> = argv.iter().skip(1).map(|a| Path::new(&cwd).join(a)).filter(|p| p.is_file()).collect();
             if files.is_empty() {
+                #[cfg(windows)]
+                preview::open_editor(app);
+                #[cfg(not(windows))]
                 if let Some(w) = app.webview_windows().values().next() { let _ = w.set_focus(); }
             } else { open_paths(app, files) }
         }))
@@ -553,6 +565,10 @@ fn main() {
             for args in queued { let _ = w.eval(&format!("load(...{args})")); }
         })
         .on_window_event(|win, ev| match ev {
+            #[cfg(windows)]
+            WindowEvent::Focused(false) if win.label() == preview::LABEL => { let _ = win.destroy(); }
+            #[cfg(windows)]
+            _ if win.label() == preview::LABEL => {}
             WindowEvent::CloseRequested { api, .. } => {
                 let dirty = st(win.app_handle()).wins.get(win.label()).is_some_and(|w| w.dirty);
                 if dirty {
@@ -573,6 +589,8 @@ fn main() {
         })
         .setup(|app| {
             let h = app.handle();
+            #[cfg(windows)]
+            preview::setup(h)?;
             let mut files: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).filter(|p| p.is_file()).collect();
             let session = load_session(h);
             let start = first_tab(h, !session.is_empty());
@@ -593,7 +611,14 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("couldn't start MarkQuill")
         .run(|app, ev| match ev {
-            RunEvent::ExitRequested { api, .. } => {
+            RunEvent::ExitRequested { api, code, .. } => {
+                #[cfg(windows)]
+                if code.is_none() && preview::keep_running() {
+                    api.prevent_exit();
+                    return;
+                }
+                #[cfg(not(windows))]
+                let _ = code;
                 let dirty: Vec<String> = {
                     let mut g = st(app);
                     g.quitting = true; // windows closing from here on are part of the quit: keep them in the session

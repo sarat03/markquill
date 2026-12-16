@@ -444,6 +444,11 @@ body>#sheets{display:none}
       <label class="field"><span class="fl">Tab width <output></output></span><input type="range" min="2" max="8" step="2" data-k="tab"></label>
 
 
+      <section id="windowsIntegration" hidden>
+        <h3>Windows</h3>
+        <label class="toggle"><span>Spacebar preview<small>Preview a selected Markdown file in File Explorer</small></span><input id="explorerPreview" type="checkbox" class="switch"></label>
+        <label class="toggle"><span>Show in system tray<small>Keep MarkQuill running after closing the last window</small></span><input id="trayIcon" type="checkbox" class="switch"></label>
+      </section>
       <h3>Editor</h3>
       <button id="shortcutSettings">Keyboard shortcuts</button>
       <button id="manageImages">Document images</button>
@@ -472,7 +477,13 @@ body>#sheets{display:none}
 <div class="menu" id="ctx" role="menu"></div>
 <div class="menu" id="sub" role="menu"></div>
 <div class="menu" id="slash" role="listbox" aria-label="Insert block"></div>
-<dialog id="jump" aria-label="Quick navigation"><input id="query" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="options" aria-label="Search commands and files"><div id="options" role="listbox"></div></dialog>
+<dialog id="jump" aria-label="Quick navigation">
+  <div class="row">
+    <input id="query" autofocus autocomplete="off" role="combobox" aria-expanded="true" aria-controls="options" aria-label="Search commands and files">
+    <button id="cancelJump" type="button">Cancel</button>
+  </div>
+  <div id="options" role="listbox"></div>
+</dialog>
 <dialog id="entry"><form method="dialog"><label id="entryLabel" for="entryName"></label><input id="entryName" required autocomplete="off"><div class="row"><button value="ok" class="on">Apply</button><button value="cancel" formnovalidate>Cancel</button></div></form></dialog>
 <dialog id="copies" aria-labelledby="copyTitle">
 <h3 id="copyTitle"></h3><select id="copyList" aria-label="Saved copies"></select>
@@ -554,7 +565,7 @@ document.documentElement.dataset.os = OS;
 const keyLabel = k => OS === 'mac' ? k : ['⌘Ctrl', '⌥Alt', '⇧Shift'].filter(m => k.includes(m[0])).map(m => m.slice(1) + '+').join('') + k.replace(/[⌥⇧⌘]/g, '');
 const keyText = s => s.replace(/[⌥⇧⌘]+./g, keyLabel);
 if (OS !== 'mac') for (const el of document.querySelectorAll('[title],kbd')) el.title ? el.title = keyText(el.title) : el.textContent = keyText(el.textContent);
-const QL = window.QL_MODE === true;  // set by the Quick Look extension
+const QL = window.QL_MODE === true;  // Quick Look or the Windows preview window
 const FRESH = window.FRESH === true; // set for windows opened after the first: start with an empty tab
 const CDN = 'vditor';                // bundled locally: works offline and in Quick Look
 const store = {get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}}};
@@ -735,10 +746,10 @@ function insertBlockHere(label){
 const WRITING = [['', 'Standard mode', ICON.para], ['source', 'Source mode', ICON.code], ['typewriter', 'Typewriter mode', ICON.typewriter], ['focus', 'Focus mode', ICON.focus]];
 let writingMode = opt('writing');
 const writing = () => writingMode;
-function setWriting(k){
+function setWriting(k, targetMode = mode){
   writingMode = k; store.set('set-writing', k);
   document.body.classList.toggle('focus', k === 'focus');
-  setMode(mode); // source and typewriter are editor options: rebuild
+  setMode(targetMode); // source and typewriter are editor options: rebuild
 }
 document.body.classList.toggle('focus', writingMode === 'focus');
 function writingTool(){
@@ -1484,7 +1495,7 @@ const save = () => saveTab();
 // ponytail: polls every 2s while the window is visible; a native file watcher if that ever shows up in battery use
 setInterval(async () => {
   const t = T();
-  if (!native || !t.path || document.hidden || t.stale) return;
+  if (QL || !native || !t.path || document.hidden || t.stale) return;
   const m = await native.postMessage({cmd: 'mtime', path: t.path});
   if (m == null || t.saving || t.stale) return; // missing file, or a host without the command
   if (t.mtime === undefined) t.mtime = m; else if (m !== t.mtime) { t.stale = m; if (t === T()) syncStale(); }
@@ -1788,6 +1799,13 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if
 
 // ---- shortcuts (⌘ on macOS, Ctrl elsewhere) ----
 addEventListener('keydown', e => {
+  if (QL) {
+    if (window.previewArgs && (e.code === 'Space' || e.key === 'Escape')) {
+      e.preventDefault();
+      if (!e.repeat) native.postMessage({cmd:'dismissPreview'});
+    }
+    return;
+  }
   if (document.querySelector('dialog[open]')) return;
   if (workspace.shortcut(e)) return;
   const mod = OS === 'mac' ? e.metaKey : e.ctrlKey; // Ctrl+F/O/T on a Mac are text-editing keys, leave them alone
@@ -1847,6 +1865,7 @@ graph LR
 const START = QL || FRESH ? '' : window.START ?? (window.__TAURI__ ? '' : 'welcome'); // the Swift app and the browser keep the welcome page
 if (START === 'changelog') whatsNew();
 else newTab();
+if (QL && window.previewArgs) load(...window.previewArgs);
 async function whatsNew(){
   newTab({name: "What's new.md", value: "# What's new in MarkQuill\n\nLoading the release notes…\n", blank: false});
   const t = T(), v = await native.postMessage({cmd: 'version'}), url = `https://github.com/sarat03/markquill/releases/tag/v${v}`;
