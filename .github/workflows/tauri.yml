@@ -50,7 +50,7 @@ jobs:
       fail-fast: false
       matrix:
         platform: ${{ fromJSON((startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
-          && '["mac-m-arm", "mac-intel-x64", "win-x64", "win-arm", "linux"]' || '["linux"]') }}
+          && '["mac-m-arm", "mac-intel-x64"]' || '["linux"]') }}
     # Installer names, for every release: MarkQuill_<version>_<label>.<ext>, labels
     #   mac-m-arm, mac-intel-x64 (.dmg) · win-x64, win-arm (-setup.exe, .msi) · linux-amd64 (.deb), linux-x86_64 (.rpm)
     # The platform name is the label, except Linux, whose label is the package's arch.
@@ -58,7 +58,7 @@ jobs:
     # Mac and Windows jobs back on pull requests. Linux builds on the oldest supported Ubuntu so the packages
     # install on more distros, and ships .deb/.rpm only: an AppImage bundles its own WebKitGTK (~80 MB).
     # Windows ARM cross-builds on the x64 runner, NSIS only: Tauri's MSI can't target ARM.
-    runs-on: ${{ fromJSON('{"mac-m-arm":"macos-latest","mac-intel-x64":"macos-latest","win-x64":"windows-latest","win-arm":"windows-latest","linux":"ubuntu-22.04"}')[matrix.platform] }}
+    runs-on: ${{ fromJSON('{"mac-m-arm":"macos-15","mac-intel-x64":"macos-15","win-x64":"windows-latest","win-arm":"windows-latest","linux":"ubuntu-22.04"}')[matrix.platform] }}
     env:
       TARGET: ${{ fromJSON('{"mac-m-arm":"aarch64-apple-darwin","mac-intel-x64":"x86_64-apple-darwin","win-x64":"x86_64-pc-windows-msvc","win-arm":"aarch64-pc-windows-msvc","linux":"x86_64-unknown-linux-gnu"}')[matrix.platform] }}
       BUNDLES: ${{ fromJSON('{"mac-m-arm":"app,dmg","mac-intel-x64":"app,dmg","win-x64":"nsis,msi","win-arm":"nsis","linux":"deb,rpm"}')[matrix.platform] }}
