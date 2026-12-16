@@ -18,6 +18,8 @@
 #crumbs:not(:empty)+#path{display:none}
 #crumbs button{padding:2px 4px}
 #jump{width:min(540px,88vw);padding:12px;margin-top:12vh}
+#jump .row{align-items:center}
+#jump #query{min-width:0}
 #options{max-height:52vh;overflow:auto;margin-top:8px}
 #options button{display:block;width:100%;padding:9px}
 #entryName{margin:14px 0}

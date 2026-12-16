@@ -1,3 +1,27 @@
+if (!QL && OS === 'win' && window.__TAURI__) {
+  const controls = {preview:$('#explorerPreview'), tray:$('#trayIcon')};
+  async function syncWindowsSettings(change = {}) {
+    for (const input of Object.values(controls)) input.disabled = true;
+    try {
+      const prefs = await native.postMessage({cmd:'previewSettings', ...change});
+      if (!prefs) return;
+      if (prefs.error) {
+        await ask('Windows settings', prefs.error, ['OK']);
+        return;
+      }
+      for (const [name, input] of Object.entries(controls)) input.checked = prefs[name];
+      $('#windowsIntegration').hidden = false;
+    } finally {
+      for (const input of Object.values(controls)) input.disabled = false;
+    }
+  }
+  for (const [name,input] of Object.entries(controls)) {
+    input.onchange = () => syncWindowsSettings({[name]:input.checked});
+  }
+  window.addEventListener('focus', () => syncWindowsSettings());
+  syncWindowsSettings();
+}
+
 // Application shortcuts use physical keys so they behave consistently while editing.
 const shortcutCommands = {
   view: ['View document', 'Digit1', () => setMode('read'), '#mRead'],
@@ -160,15 +184,20 @@ $('#imageZoom').onclick = () => {
   $('#imageZoom').setAttribute('aria-pressed', zoomed);
 };
 $('#insertImages').onclick = () => {
+  const picker = $('#imagePicker'), tab = T(), path = tab.path, originalMode = mode;
+  picker.onchange = async () => {
+    const files = Array.from(picker.files);
+    picker.value = '';
+    if (!files.length) return;
+    if (tab !== T() || path !== tab.path || originalMode !== mode) {
+      await ask('Insert images', 'The document or editing mode changed. Choose the images again in the intended document.', ['OK']);
+      return;
+    }
+    const error = await saveAssets(files, mode === 'read');
+    if (error) ask('Insert images', error, ['OK']);
+  };
   imageDialog.close();
-  $('#imagePicker').click();
-};
-$('#imagePicker').onchange = async e => {
-  const files = Array.from(e.target.files);
-  e.target.value = '';
-  if (!files.length) return;
-  const error = await saveAssets(files, mode === 'read');
-  if (error) ask('Insert images', error, ['OK']);
+  picker.click();
 };
 
 $('#empty [data-go=folder]').hidden = !window.__TAURI__;

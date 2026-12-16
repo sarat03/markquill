@@ -64,6 +64,8 @@ The builds are not code-signed yet, so the first launch shows a warning:
 
 ## Features
 
+**Windows Explorer preview.** With MarkQuill running, select one UTF-8 Markdown file up to 8 MiB in File Explorer and press Space. Press Space or Escape to close the read-only preview. Settings → Windows controls Spacebar preview and **Show in system tray**. Enable the tray to keep preview available after closing the last editor window. The tray menu opens the editor or quits MarkQuill.
+
 **Quick Look on macOS.** Select a Markdown file in Finder and press Space: it renders with the same page as View mode (math, diagrams, highlighted code), without opening the app. It comes with the app; open MarkQuill once after installing so macOS picks it up.
 
 **Read, edit or write source, one shortcut apart**
