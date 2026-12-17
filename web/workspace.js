@@ -132,6 +132,7 @@ const workspace = (() => {
         if (!f.dir && (f.name===name || f.name.startsWith(name+'/'))) {
           const next = (to+f.name.slice(name.length)).replaceAll('/',sep);
           await archive.rename(f.path,root+sep+next,leaf(next)).catch(storageError);
+          if (f.name === name) updateOpenReferences(f.path,root+sep+next);
         }
       }
     }
@@ -291,6 +292,7 @@ const workspace = (() => {
       ['View document',()=>setMode('read')],['Edit document',()=>setWriting('', 'edit')],
       ['Toggle source',toggleSource],['Toggle split preview',toggleSplit],['Previous versions',()=>$('#history').click()],
       ['Keyboard shortcuts',()=>$('#shortcutSettings').click()],['Document images',()=>$('#manageImages').click()],
+      ['Compare documents',()=>compareDocuments()],['Check local links',()=>checkLocalLinks()],
       ['Recovery drafts',()=>$('#drafts').click()],
       ...['pdf','html','md'].map(k=>['Export '+k.toUpperCase(),()=>exportAs(k)]),
       ...bookmarks.recent.map(path=>['Open folder · '+path,()=>choose(path)])

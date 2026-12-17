@@ -98,6 +98,8 @@ const path = require('node:path');
           window.lastAsset = msg;
           return {path:'thumb.png'};
         }
+        if (msg.cmd === 'checkLinks') return msg.links.filter(link => link === 'missing.md');
+        if (msg.cmd === 'exportDocx') { window.docxExport = msg; return null; }
         if (msg.cmd !== 'workspace') return null;
         if (msg.action === 'pick') return {recent:['/docs'],pins:[]};
         if (msg.action === 'scan') return {rows:msg.query
@@ -265,6 +267,41 @@ const path = require('node:path');
     assert.equal(await page.evaluate(() => lastAsset.doc), '/docs/photos.md');
     assert.equal(await page.evaluate(() => T().value), '# Other');
     await page.keyboard.press('Escape');
+    await page.evaluate(() => discardDrafts());
+    await page.evaluate(() => load('Phase 4.md','# Section\n\n[Jump](#section)\n\n[Other](#section-1)\n\n[Command](#compare)\n\n[Missing](missing.md)\n\n> [!TIP]\n> Read this.\n\n## Section\n\n## Compare', '', '/docs/phase4.md'));
+    await page.evaluate(() => {
+      store.set('set-github-alerts','true');
+      if (document.body.classList.contains('tree')) toggleTree();
+      return setMode('read');
+    });
+    await page.locator('#doc [data-github-alert=tip]').getByText('Tip', {exact:true}).waitFor();
+    assert.equal(await page.locator('#compare').count(),1);
+    await page.evaluate(() => {
+      for (const heading of document.querySelectorAll('#doc h2')) heading.scrollIntoView = () => window.scrolledTo = heading.textContent;
+    });
+    await page.locator('#doc a[href="#compare"]').click();
+    assert.equal(await page.evaluate(() => window.scrolledTo),'Compare');
+    await page.locator('#doc a[href="#section-1"]').click();
+    assert.equal(await page.evaluate(() => window.scrolledTo),'Section');
+    await page.evaluate(() => checkLocalLinks());
+    await page.waitForFunction(() => $('#linkCheckStatus').textContent === '1 missing target(s).');
+    assert.equal(await page.locator('#linkCheckResults').innerText(),'missing.md');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { changed(T().value + '\nnew line'); compareDocuments(); });
+    assert.match(await page.locator('#compareSummary').innerText(), /\+1 added, −0 removed/);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => exportAs('docx'));
+    assert.equal(await page.evaluate(() => docxExport.name),'Section.docx');
+    await page.evaluate(() => exportAs('pdf'));
+    await page.locator('#xpPreset').selectOption('wide');
+    assert(await page.locator('[data-x=orient][value=landscape]').isChecked());
+    await page.evaluate(() => {
+      $('#xpPreset').value = 'letter';
+      $('#xpPreset').dispatchEvent(new Event('change'));
+      $('#xpGo').click();
+    });
+    await page.waitForFunction(() => !$('#xp').open);
+    assert.match(await page.locator('#pageCss').textContent(), /size:215\.9mm 279\.4mm/);
     await page.evaluate(() => discardDrafts());
     assert.deepEqual(errors,[]);
     const preview = await context.newPage();
