@@ -88,16 +88,59 @@ jobs:
       - name: Unit tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
+      - name: Import Windows code-signing certificate
+        if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if (!$env:WINDOWS_CERTIFICATE) { exit 0 }
+          $certificatePath = Join-Path $env:RUNNER_TEMP 'markquill-release-signing.pfx'
+          try {
+            [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+            $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+            $cert = Import-PfxCertificate -FilePath $certificatePath -Password $password -CertStoreLocation Cert:\CurrentUser\My |
+              Where-Object HasPrivateKey | Select-Object -First 1
+            if (!$cert) { throw 'The Windows code-signing PFX must contain a private key.' }
+            "MARKQUILL_WINDOWS_THUMBPRINT=$($cert.Thumbprint)" | Out-File -LiteralPath $env:GITHUB_ENV -Append -Encoding utf8
+          } finally {
+            if (Test-Path -LiteralPath $certificatePath) { Remove-Item -LiteralPath $certificatePath }
+          }
+
       # With the signing key (release builds only), also makes the signed in-app update files for macOS and Windows.
       - name: Build
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_SIGNING_IDENTITY || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_TEAM_ID || '' }}
         run: |
           npm ci
           npm test
-          sign=; [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ "$RUNNER_OS" != Linux ] && sign='--config {"bundle":{"createUpdaterArtifacts":true}}'
-          npx tauri build --target ${{ env.TARGET }} --bundles ${{ env.BUNDLES }} $sign
+          if [ -n "$APPLE_CERTIFICATE" ] && { [ -z "$APPLE_ID" ] || [ -z "$APPLE_PASSWORD" ] || [ -z "$APPLE_TEAM_ID" ]; }; then
+            printf '%s\n' 'Apple notarization credentials are required with a Developer ID certificate.' >&2
+            exit 1
+          fi
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!name}" ]; then unset "$name"; fi
+          done
+          bundle_config=$(node -e '
+            const bundle = {};
+            if (process.env.TAURI_SIGNING_PRIVATE_KEY && process.env.RUNNER_OS !== "Linux") bundle.createUpdaterArtifacts = true;
+            if (process.env.MARKQUILL_WINDOWS_THUMBPRINT) bundle.windows = {
+              certificateThumbprint: process.env.MARKQUILL_WINDOWS_THUMBPRINT,
+              digestAlgorithm: "sha256",
+              timestampUrl: "http://timestamp.digicert.com",
+              tsp: true
+            };
+            console.log(JSON.stringify({bundle}));
+          ')
+          npx tauri build --target ${{ env.TARGET }} --bundles ${{ env.BUNDLES }} --config "$bundle_config"
 
       # The webview must come up and stay up with a document open. Catches missing runtime libs,
       # a broken bundle or a crash on start; says nothing about how the page looks.

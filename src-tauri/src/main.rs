@@ -45,6 +45,7 @@ fn st(app: &AppHandle) -> std::sync::MutexGuard<'_, Inner> {
 }
 
 mod workspace;
+mod pandoc;
 #[cfg(windows)]
 mod preview;
 
@@ -107,6 +108,34 @@ async fn native(w: WebviewWindow, msg: Value) -> Value {
         "asset" if !s("doc").is_empty() && !known(app, &s("doc")) => return err("MarkQuill only adds attachments next to files you opened or chose."),
         "asset" => return save_asset(&s("doc"), &s("name"), &s("data"), if s("folder") == "images" { "images" } else { "assets" }),
         "export" => if let Some(p) = save_panel(&w, &s("name")) { write(&w, &s("data"), &p); },
+        "exportDocx" => {
+            let markdown = s("data");
+            let result = tauri::async_runtime::spawn_blocking(move || pandoc::docx(markdown)).await;
+            let bytes = match result {
+                Ok(Ok(bytes)) => bytes,
+                Ok(Err(error)) => return err(error),
+                Err(error) => return err(error.to_string()),
+            };
+            if let Some(path) = save_panel(&w, &s("name")) {
+                if !path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("docx")) {
+                    return err("Choose a file name ending in .docx.");
+                }
+                if let Err(error) = write_atomic(&path, &bytes) { return err(error.to_string()); }
+            }
+        }
+        "checkLinks" if known(app, &s("path")) => {
+            let source = s("path");
+            let Some(links) = msg["links"].as_array().filter(|links| links.len() <= 10_000) else {
+                return err("This check supports up to 10,000 distinct links.");
+            };
+            let links = links.clone();
+            return tauri::async_runtime::spawn_blocking(move || {
+                let directory = Path::new(&source).parent().unwrap_or(Path::new("."));
+                let missing: Vec<_> = links.iter().filter_map(Value::as_str)
+                    .filter(|href| !local_target_exists(directory, href)).collect();
+                json!(missing)
+            }).await.unwrap_or_else(|error| err(error.to_string()));
+        }
         "copy" => {
             let _ = if s("html").is_empty() { app.clipboard().write_text(s("text")) } else { app.clipboard().write_html(s("html"), Some(s("text"))) };
         }
@@ -436,12 +465,23 @@ fn detects_external_changes_even_when_size_is_identical() {
 fn write(w: &WebviewWindow, text: &str, p: &Path) -> bool {
     let format = st(w.app_handle()).formats.get(&*p.to_string_lossy()).copied().unwrap_or_default();
     let out = encode(text, format);
-    // write a sibling temp file, then swap it in: a failed write never leaves a half-written document
-    let tmp = p.with_file_name(format!(".{}.markquill-tmp", p.file_name().unwrap_or_default().to_string_lossy()));
-    match fs::write(&tmp, out).and_then(|_| fs::rename(&tmp, p)) {
-        Ok(_) => true,
-        Err(e) => { let _ = fs::remove_file(&tmp); alert(w, &e.to_string()); false }
+    match write_atomic(p, out.as_bytes()) {
+        Ok(()) => true,
+        Err(error) => { alert(w, &error.to_string()); false }
     }
+}
+
+fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::{io::Write, sync::atomic::{AtomicU64, Ordering}};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    // write a sibling temp file, then swap it in: a failed write never leaves a half-written document
+    let tmp = path.with_file_name(format!(".markquill-{}-{}.tmp", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+    let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+    let written = file.write_all(bytes);
+    drop(file);
+    let result = written.and_then(|_| fs::rename(&tmp, path));
+    if result.is_err() { let _ = fs::remove_file(&tmp); }
+    result
 }
 
 fn save_panel(w: &WebviewWindow, name: &str) -> Option<PathBuf> {
@@ -468,6 +508,14 @@ fn open_link(w: &WebviewWindow, href: &str, doc: &str) {
     if !p.exists() { return alert(w, &format!("{rel} doesn't exist.")) }
     let md = p.extension().and_then(|e| e.to_str()).is_some_and(|e| ["md", "markdown", "mdown", "txt"].contains(&e.to_ascii_lowercase().as_str()));
     if md && p.is_file() { open_file(w, &p) } else { let _ = w.opener().reveal_item_in_dir(&p); }
+}
+
+fn local_target_exists(directory: &Path, href: &str) -> bool {
+    let decoded = percent_decode(href.split(['#','?']).next().unwrap_or_default());
+    if decoded.is_empty() { return true; }
+    let relative = Path::new(&decoded);
+    !relative.has_root() && !decoded.contains(':') && !decoded.starts_with('\\')
+        && directory.join(relative).exists()
 }
 
 fn percent_decode(s: &str) -> String {
@@ -654,6 +702,22 @@ mod tests {
         for bad in ["", ".hidden", "a/b.md", r"a\b.md", "a:b.md", "why?.md", "CON.md", "nul", "lpt1.txt", "trailing.", "x\u{7}.md"] {
             assert!(!valid_name(bad), "{bad}")
         }
+    }
+
+    #[test]
+    fn local_links_and_binary_replacement() {
+        let dir = std::env::temp_dir().join(format!("markquill-links-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let target = dir.join("Notes #1.docx");
+        write_atomic(&target, b"long original").unwrap();
+        write_atomic(&target, b"PK\x03\x04\0").unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"PK\x03\x04\0");
+        assert!(local_target_exists(&dir, "Notes%20%231.docx?raw=1#intro"));
+        for link in ["missing.md", "%2F", "%5C", "C%3Afile.md"] {
+            assert!(!local_target_exists(&dir, link));
+        }
+        fs::remove_file(target).unwrap();
+        fs::remove_dir(dir).unwrap();
     }
 
     #[test]

@@ -64,6 +64,17 @@ The builds are not code-signed yet, so the first launch shows a warning:
 
 ## Features
 
+### Review, links, and exports
+
+- Open **Compare documents** from Commands to see line additions and removals against the last saved version or another open tab.
+- **Check local links** checks same-document headings and, in saved desktop documents, relative file and image paths. It checks the existence of a linked file without checking headings inside that file.
+- Renaming a document from its tab or moving a single file in Explorer updates conventional inline links and reference definitions in open saved tabs. MarkQuill marks affected tabs as edited so you can review or save the changes.
+- Enable **GitHub-style preview** in Settings for styled GitHub alerts and GitHub-style heading links in View and Split.
+- Choose an A4 report, US Letter report, or Landscape table preset in the PDF export dialog. You can adjust any of the preset values before export.
+- The Tauri desktop app offers **Word (DOCX)** export using an optional Pandoc installation. Install Pandoc, restart MarkQuill, and choose Word from the export menu. Conversion runs with Pandoc's sandbox enabled, so images that require file or network access may be omitted. [Install Pandoc](https://pandoc.org/installing.html) · [Pandoc sandbox](https://pandoc.org/MANUAL.html#option--sandbox)
+
+The product page and its assets live in the [docs directory](docs/). It can be served from the repository's `/docs` folder with GitHub Pages.
+
 **Windows Explorer preview.** With MarkQuill running, select one UTF-8 Markdown file up to 8 MiB in File Explorer and press Space. Press Space or Escape to close the read-only preview. Settings → Windows controls Spacebar preview and **Show in system tray**. Enable the tray to keep preview available after closing the last editor window. The tray menu opens the editor or quits MarkQuill.
 
 **Quick Look on macOS.** Select a Markdown file in Finder and press Space: it renders with the same page as View mode (math, diagrams, highlighted code), without opening the app. It comes with the app; open MarkQuill once after installing so macOS picks it up.
