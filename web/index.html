@@ -269,6 +269,17 @@ body:not(.read) #find{top:52px} /* below the formatting toolbar */
 .menu .mh{padding:4px 10px 2px;font-size:11px;font-weight:600;color:var(--mute)}
 dialog{width:min(360px,calc(100vw - 32px));padding:20px;border:0;border-radius:12px;background:var(--raised);color:var(--fg);box-shadow:var(--shadow)}
 dialog::backdrop{background:#0000004d}
+#compare,#linkCheck{width:min(720px,calc(100vw - 32px))}
+#compareLines,#linkCheckResults{max-height:55vh;overflow:auto;overflow-wrap:anywhere}
+#compareLines{white-space:pre-wrap}
+#compareLines .removed{color:var(--fg);background:#cf222e38}
+#compareLines .added{color:var(--fg);background:#2da44e38}
+#doc [data-github-alert]{border-inline-start:4px solid var(--alert-color,var(--accent));color:inherit}
+#doc [data-github-alert]>strong,#doc [data-github-alert] .callout-title{display:block;color:var(--alert-color,var(--accent))}
+#doc [data-github-alert=tip]{--alert-color:#2da44e}
+#doc [data-github-alert=important]{--alert-color:#a371f7}
+#doc [data-github-alert=warning]{--alert-color:#bf8700}
+#doc [data-github-alert=caution]{--alert-color:#f85149}
 #copies{width:min(660px,90vw)}#copyList{width:100%}#copyPreview{white-space:pre-wrap;overflow:auto;max-height:45vh;min-height:120px}#copies .row{flex-wrap:wrap}
 #ask h3{margin:0 0 6px;font-size:14px;font-weight:600}#ask p{margin:0 0 18px;color:var(--mute);line-height:1.5}
 dialog .row{display:flex;gap:8px;justify-content:flex-end}dialog .row button{min-width:84px}
@@ -444,7 +455,13 @@ body>#sheets{display:none}
       <label class="field"><span class="fl">Tab width <output></output></span><input type="range" min="2" max="8" step="2" data-k="tab"></label>
 
 
+      <section id="windowsIntegration" hidden>
+        <h3>Windows</h3>
+        <label class="toggle"><span>Spacebar preview<small>Preview a selected Markdown file in File Explorer</small></span><input id="explorerPreview" type="checkbox" class="switch"></label>
+        <label class="toggle"><span>Show in system tray<small>Keep MarkQuill running after closing the last window</small></span><input id="trayIcon" type="checkbox" class="switch"></label>
+      </section>
       <h3>Editor</h3>
+      <label class="toggle"><span>GitHub-style preview<small>Style GitHub alerts and recognize heading links in View and Split</small></span><input type="checkbox" data-k="github-alerts" class="switch"></label>
       <button id="shortcutSettings">Keyboard shortcuts</button>
       <button id="manageImages">Document images</button>
       <label class="toggle"><span>Outline<small>Table of contents beside the editor</small></span><input type="checkbox" class="switch" data-k="outline"></label>
@@ -472,7 +489,13 @@ body>#sheets{display:none}
 <div class="menu" id="ctx" role="menu"></div>
 <div class="menu" id="sub" role="menu"></div>
 <div class="menu" id="slash" role="listbox" aria-label="Insert block"></div>
-<dialog id="jump" aria-label="Quick navigation"><input id="query" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="options" aria-label="Search commands and files"><div id="options" role="listbox"></div></dialog>
+<dialog id="jump" aria-label="Quick navigation">
+  <div class="row">
+    <input id="query" autofocus autocomplete="off" role="combobox" aria-expanded="true" aria-controls="options" aria-label="Search commands and files">
+    <button id="cancelJump" type="button">Cancel</button>
+  </div>
+  <div id="options" role="listbox"></div>
+</dialog>
 <dialog id="entry"><form method="dialog"><label id="entryLabel" for="entryName"></label><input id="entryName" required autocomplete="off"><div class="row"><button value="ok" class="on">Apply</button><button value="cancel" formnovalidate>Cancel</button></div></form></dialog>
 <dialog id="copies" aria-labelledby="copyTitle">
 <h3 id="copyTitle"></h3><select id="copyList" aria-label="Saved copies"></select>
@@ -513,11 +536,25 @@ body>#sheets{display:none}
   </form>
 </dialog>
 <div id="drop"></div>
+<dialog id="compare" aria-labelledby="compareTitle">
+  <h3 id="compareTitle">Compare documents</h3>
+  <label>Compare with <select id="compareTarget"></select></label>
+  <p id="compareSummary" role="status"></p>
+  <pre id="compareLines" tabindex="0" aria-label="Line differences"></pre>
+  <form class="row" method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="linkCheck" aria-labelledby="linkCheckTitle">
+  <h3 id="linkCheckTitle">Check local links</h3>
+  <p id="linkCheckStatus" role="status"></p>
+  <ul id="linkCheckResults"></ul>
+  <form class="row" method="dialog"><button autofocus>Close</button></form>
+</dialog>
 <dialog id="xp" aria-labelledby="xpTitle">
   <div class="xs">
     <div class="scroll">
       <h3 id="xpTitle">Export PDF</h3>
       <label class="field"><span class="fl">File name</span><input type="text" id="xpName" spellcheck="false" aria-label="File name" autofocus></label>
+      <label class="field"><span class="fl">Preset</span><select id="xpPreset"><option value="">Custom</option><option value="a4">A4 report</option><option value="letter">US Letter report</option><option value="wide">Landscape table</option></select></label>
       <h4>Page</h4>
       <label class="field"><span class="fl">Size</span><select data-x="paper"><option value="a4">A4</option><option value="letter">Letter</option><option value="legal">Legal</option><option value="a3">A3</option><option value="a5">A5</option></select></label>
       <div class="field"><div class="fl">Orientation</div>
@@ -554,7 +591,7 @@ document.documentElement.dataset.os = OS;
 const keyLabel = k => OS === 'mac' ? k : ['⌘Ctrl', '⌥Alt', '⇧Shift'].filter(m => k.includes(m[0])).map(m => m.slice(1) + '+').join('') + k.replace(/[⌥⇧⌘]/g, '');
 const keyText = s => s.replace(/[⌥⇧⌘]+./g, keyLabel);
 if (OS !== 'mac') for (const el of document.querySelectorAll('[title],kbd')) el.title ? el.title = keyText(el.title) : el.textContent = keyText(el.textContent);
-const QL = window.QL_MODE === true;  // set by the Quick Look extension
+const QL = window.QL_MODE === true;  // Quick Look or the Windows preview window
 const FRESH = window.FRESH === true; // set for windows opened after the first: start with an empty tab
 const CDN = 'vditor';                // bundled locally: works offline and in Quick Look
 const store = {get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}}};
@@ -647,6 +684,7 @@ async function renderView(){
   const previous = $('#doc'), doc = previous.cloneNode(false);
   previous.replaceWith(doc);
   await Vditor.preview(doc, tab.value, {cdn: CDN, mode: dark() ? 'dark' : 'light', theme: theme(), hljs: hlOpts(), markdown: markdown(), math: {engine: 'KaTeX'}, lang: 'en_US', after: () => {
+    if (opt('github-alerts') === 'true') renderGithubPreview(doc);
     for (const b of doc.querySelectorAll('li.vditor-task > input')) b.disabled = split || QL || opt('interactive') !== 'true';
   }});
   if (!isCurrent()) return false;
@@ -735,10 +773,10 @@ function insertBlockHere(label){
 const WRITING = [['', 'Standard mode', ICON.para], ['source', 'Source mode', ICON.code], ['typewriter', 'Typewriter mode', ICON.typewriter], ['focus', 'Focus mode', ICON.focus]];
 let writingMode = opt('writing');
 const writing = () => writingMode;
-function setWriting(k){
+function setWriting(k, targetMode = mode){
   writingMode = k; store.set('set-writing', k);
   document.body.classList.toggle('focus', k === 'focus');
-  setMode(mode); // source and typewriter are editor options: rebuild
+  setMode(targetMode); // source and typewriter are editor options: rebuild
 }
 document.body.classList.toggle('focus', writingMode === 'focus');
 function writingTool(){
@@ -1229,9 +1267,11 @@ function renameTab(t){
         if (t.path && native) { // renames the file on disk
           const r = await native.postMessage({cmd: 'rename', path: t.path, name});
           if (r.error) await ask('Couldn’t rename', r.error, ['OK']); else {
-            workspace.renamed(t.path, r.path);
-            archive.rename(t.path, r.path, r.name).catch(storageError);
+            const previousPath = t.path;
+            workspace.renamed(previousPath, r.path);
+            archive.rename(previousPath, r.path, r.name).catch(storageError);
             Object.assign(t, r);
+            updateOpenReferences(previousPath, r.path);
             checkpoint(t);
           }
         } else t.name = name;    // not saved yet: just the name it will be saved as
@@ -1451,7 +1491,20 @@ document.addEventListener('click', e => {
   const a = e.target.closest?.('a');
   const href = a && (a.getAttribute('href') ?? a.getAttribute('xlink:href'));
   if (href == null || a.isContentEditable) return; // editing: a click places the caret
-  if (href.startsWith('#')) return; // footnotes, [toc]: scroll within the page
+  if (href.startsWith('#')) {
+    const targets = githubTargets.get(a.closest('#doc'));
+    if (targets && href.length > 1) {
+      let fragment;
+      try { fragment = decodeURIComponent(href.slice(1)); } catch { return; }
+      const heading = targets.get(fragment);
+      if (heading) {
+        e.preventDefault();
+        e.stopPropagation();
+        heading.scrollIntoView();
+      }
+    }
+    return;
+  }
   e.preventDefault(); e.stopPropagation();
   if (SCRIPT_URL.test(href)) return; // never followed, whatever produced it
   if (native && !QL) native.postMessage({cmd: 'link', href, doc: T().path});
@@ -1484,7 +1537,7 @@ const save = () => saveTab();
 // ponytail: polls every 2s while the window is visible; a native file watcher if that ever shows up in battery use
 setInterval(async () => {
   const t = T();
-  if (!native || !t.path || document.hidden || t.stale) return;
+  if (QL || !native || !t.path || document.hidden || t.stale) return;
   const m = await native.postMessage({cmd: 'mtime', path: t.path});
   if (m == null || t.saving || t.stale) return; // missing file, or a host without the command
   if (t.mtime === undefined) t.mtime = m; else if (m !== t.mtime) { t.stale = m; if (t === T()) syncStale(); }
@@ -1589,6 +1642,20 @@ async function exportAs(v){
   if (v === 'md') return download(name + '.md', t.value, 'text/markdown');
   if (v === 'c-md') return copy({text: t.value});
   if (v === 'pdf') return openExport(t);
+  if (v === 'docx') {
+    const button = $('#export');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const result = await native.postMessage({cmd:'exportDocx', name:name + '.docx', data:t.value});
+      if (result?.error) await ask('Couldn’t export Word document', result.error, ['OK']);
+    } catch (error) {
+      await ask('Couldn’t export Word document', String(error), ['OK']);
+    } finally {
+      button.disabled = false;
+    }
+    return;
+  }
   const was = mode;
   if (mode !== 'read') await setMode('read');
   const html = $('#doc').innerHTML;
@@ -1606,6 +1673,7 @@ $('#export').onclick = e => {
   if ($('#export').getAttribute('aria-expanded') === 'true') return hideMenu();
   const r = e.currentTarget.getBoundingClientRect(), go = v => () => exportAs(v);
   showMenu(r.right, r.bottom + 6, ['Export', ['HTML…', go('html')], ['PDF…', go('pdf')], ['Markdown…', go('md')],
+    ...(window.__TAURI__ ? [['Word (DOCX)…', go('docx')]] : []),
     '-', 'Copy as', ['Markdown', go('c-md')], ['Rich text', go('c-rich')], ['HTML', go('c-html')], ['Plain text', go('c-text')]],
     {right: true, focus: e.detail === 0}); // opened from the keyboard: focus the first item
   $('#export').setAttribute('aria-expanded', 'true');
@@ -1712,8 +1780,15 @@ function fitPreview(){
   s.style.setProperty('--k', k);
   Object.assign($('#xpz').style, {width: s.offsetWidth * k + 'px', height: s.offsetHeight * k + 'px'});
 }
-let xpTab = null, xpTimer = 0;
+let xpTab = null, xpTimer = 0, xpGeneration = 0;
+$('#xp').addEventListener('close', () => {
+  if ($('#xp').open) return;
+  xpGeneration++;
+  clearTimeout(xpTimer);
+  xpTimer = 0;
+});
 async function openExport(t){
+  const generation = ++xpGeneration;
   xpTab = t;
   $('#xpName').value = exportName(t);
   $('#xpz').append($('#sheets'));
@@ -1722,7 +1797,10 @@ async function openExport(t){
   $('#xpGo').disabled = true;
   $('#xp').showModal();
   await paperStyles();
+  if (generation !== xpGeneration || !$('#xp').open) return;
   await renderPaper(t.value);
+  if (generation !== xpGeneration || !$('#xp').open) return;
+  await paperStyles();
   layoutPages();
   $('#xpGo').disabled = false;
 }
@@ -1734,13 +1812,39 @@ document.querySelectorAll('#xp [data-x]').forEach(el => {
   show();
   el.addEventListener(radio || el.tagName === 'SELECT' ? 'change' : 'input', () => {
     store.set('set-' + k, el.value); show();
-    clearTimeout(xpTimer); xpTimer = setTimeout(() => { if (!$('#xpGo').disabled) { paperStyles(); layoutPages(); } }, 60);
+    $('#xpPreset').value = '';
+    clearTimeout(xpTimer);
+    xpTimer = setTimeout(() => {
+      xpTimer = 0;
+      if ($('#xp').open && !$('#xpGo').disabled) { paperStyles(); layoutPages(); }
+    }, 60);
   });
 });
+$('#xpPreset').onchange = e => {
+  const preset = e.target.value;
+  if (!preset) return;
+  const values = {paper:preset === 'wide' ? 'a4' : preset, orient:preset === 'wide' ? 'landscape' : 'portrait',
+    margin:preset === 'wide' ? '12' : '18', xsize:preset === 'wide' ? '10' : '11', xlh:'1.5', header:'', numbers:'of'};
+  for (const control of $('#xp').querySelectorAll('[data-x]')) {
+    const value = values[control.dataset.x];
+    if (control.type === 'radio') {
+      control.checked = control.value === value;
+      if (!control.checked) continue;
+    } else control.value = value;
+    control.dispatchEvent(new Event(control.type === 'radio' || control.tagName === 'SELECT' ? 'change' : 'input'));
+  }
+  e.target.value = preset;
+};
 addEventListener('resize', () => $('#xp').open && fitPreview());
 $('#xpCancel').onclick = () => $('#xp').close();
 $('#xpName').onkeydown = e => { if (e.key === 'Enter' && !$('#xpGo').disabled) $('#xpGo').click(); };
 $('#xpGo').onclick = async () => {
+  if (xpTimer) {
+    clearTimeout(xpTimer);
+    xpTimer = 0;
+    await paperStyles();
+    layoutPages();
+  }
   const name = ($('#xpName').value.trim().replace(/\.pdf$/i, '') || exportName(xpTab)).replace(/[\\/:*?"<>|\x00-\x1f]/g, '-');
   const [w, h] = paperSize();
   $('#xp').close();
@@ -1779,7 +1883,7 @@ document.querySelectorAll('#settings [data-k]').forEach(el => {
     // theme, code colors and outline need a re-render. Everything else is CSS and updates instantly.
     if (rerender && k === 'historyDays') archive.prune(+v).catch(storageError);
     if (rerender && k === 'autosave') tabs.forEach(t => t.dirty && saves.schedule(t));
-    if (rerender && ['interactive', 'theme', 'code-colors', 'outline', 'spellcheck'].includes(k)) setMode(mode);
+    if (rerender && ['interactive', 'theme', 'code-colors', 'outline', 'spellcheck', 'github-alerts'].includes(k)) setMode(mode);
   };
   el.addEventListener(box || radio || el.tagName === 'SELECT' ? 'change' : 'input', () => apply(true));
   if (!radio || el.checked) apply(false); // a radio group applies once, through its checked option
@@ -1788,6 +1892,13 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if
 
 // ---- shortcuts (⌘ on macOS, Ctrl elsewhere) ----
 addEventListener('keydown', e => {
+  if (QL) {
+    if (window.previewArgs && (e.code === 'Space' || e.key === 'Escape')) {
+      e.preventDefault();
+      if (!e.repeat) native.postMessage({cmd:'dismissPreview'});
+    }
+    return;
+  }
   if (document.querySelector('dialog[open]')) return;
   if (workspace.shortcut(e)) return;
   const mod = OS === 'mac' ? e.metaKey : e.ctrlKey; // Ctrl+F/O/T on a Mac are text-editing keys, leave them alone
@@ -1843,10 +1954,12 @@ graph LR
 <script src="editing.js"></script>
 <script src="workspace.js"></script>
 <script src="polish.js"></script>
+<script src="phase4.js"></script>
 <script>
 const START = QL || FRESH ? '' : window.START ?? (window.__TAURI__ ? '' : 'welcome'); // the Swift app and the browser keep the welcome page
 if (START === 'changelog') whatsNew();
 else newTab();
+if (QL && window.previewArgs) load(...window.previewArgs);
 async function whatsNew(){
   newTab({name: "What's new.md", value: "# What's new in MarkQuill\n\nLoading the release notes…\n", blank: false});
   const t = T(), v = await native.postMessage({cmd: 'version'}), url = `https://github.com/sarat03/markquill/releases/tag/v${v}`;

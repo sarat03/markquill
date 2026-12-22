@@ -132,6 +132,7 @@ const workspace = (() => {
         if (!f.dir && (f.name===name || f.name.startsWith(name+'/'))) {
           const next = (to+f.name.slice(name.length)).replaceAll('/',sep);
           await archive.rename(f.path,root+sep+next,leaf(next)).catch(storageError);
+          if (f.name === name) updateOpenReferences(f.path,root+sep+next);
         }
       }
     }
@@ -288,9 +289,10 @@ const workspace = (() => {
       desktop && T().path && [pinLabel(T().path),()=>pin(T().path)],
       ['Save',save],['Save all',saveAll],['Close tab',()=>closeTab(active)],
       ['Find and replace',()=>panel('#find',true)],['Settings',()=>panel('#settings',true)],
-      ['View document',()=>setMode('read')],['Edit document',()=>{if(mode==='read') setMode('edit'); setWriting('');}],
+      ['View document',()=>setMode('read')],['Edit document',()=>setWriting('', 'edit')],
       ['Toggle source',toggleSource],['Toggle split preview',toggleSplit],['Previous versions',()=>$('#history').click()],
       ['Keyboard shortcuts',()=>$('#shortcutSettings').click()],['Document images',()=>$('#manageImages').click()],
+      ['Compare documents',()=>compareDocuments()],['Check local links',()=>checkLocalLinks()],
       ['Recovery drafts',()=>$('#drafts').click()],
       ...['pdf','html','md'].map(k=>['Export '+k.toUpperCase(),()=>exportAs(k)]),
       ...bookmarks.recent.map(path=>['Open folder · '+path,()=>choose(path)])
@@ -315,7 +317,10 @@ const workspace = (() => {
       options = (isCommand?commands():files).filter(([name,,detail])=>
         (name+' '+(detail||'')).toLowerCase().includes(filter)).slice(0,80);
       list.replaceChildren();
-      if (!options.length) list.textContent = 'No matches';
+      if (!options.length) {
+        list.textContent = 'No matches';
+        query.removeAttribute('aria-activedescendant');
+      }
       options.forEach(([label,run,detail],i)=>{
         const b = button(list,label,()=>{jump.close();run();});
         b.id = 'option-'+i;
@@ -335,6 +340,7 @@ const workspace = (() => {
       b.scrollIntoView({block:'nearest'});
     }
     query.onkeydown = e=>{
+      if (e.isComposing) return;
       if (e.key === 'Enter') list.children[index]?.click();
       else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') highlight(index+(e.key==='ArrowUp'?-1:1));
       else return;
@@ -346,6 +352,19 @@ const workspace = (() => {
   }
   $('#quick').onclick = ()=>palette(false);
   $('#commands').onclick = ()=>palette(true);
+  $('#cancelJump').onclick = () => jump.close();
+  // The backdrop reports the dialog as its target, as does its interior padding.
+  function outsidePalette(e) {
+    const rect = jump.getBoundingClientRect();
+    return e.target === jump && (e.clientX < rect.left || e.clientX >= rect.right ||
+      e.clientY < rect.top || e.clientY >= rect.bottom);
+  }
+  let startedOutside = false;
+  jump.addEventListener('pointerdown', e => { startedOutside = outsidePalette(e); });
+  jump.addEventListener('click', e => {
+    if (startedOutside && outsidePalette(e)) jump.close();
+    startedOutside = false;
+  });
   function shortcut(e) {
     const mod = OS === 'mac'?e.metaKey:e.ctrlKey;
     let run;

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="MarkQuill is a local Markdown reader and editor for Windows, macOS, and Linux.">
+  <title>MarkQuill · Read and write Markdown</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #f4f2eb; --panel: #fffdf6; --ink: #203730; --quiet: #4d6258; --rule: #bbc8ba; --action: #164d39; --button-text: #fff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #17231f; --panel: #202f29; --ink: #e4f1e9; --quiet: #b9cec1; --rule: #526e5e; --action: #ade8c5; --button-text: #132d20; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.65 system-ui, sans-serif; }
+    a { color: var(--action); text-underline-offset: .22em; }
+    a:focus-visible { outline: .18rem solid var(--action); outline-offset: .25rem; }
+    .wrap { width: min(71rem, 100% - 3rem); margin-inline: auto; }
+    header .wrap, footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 2rem; padding-block: 1.25rem; }
+    header { border-bottom: 1px solid var(--rule); }
+    .brand { color: inherit; font: bold 1.5rem Georgia, serif; text-decoration: none; }
+    nav { display: flex; gap: 1.25rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.12; }
+    h1 { font-size: clamp(2.75rem, 7vw, 6rem); letter-spacing: -.055em; margin: 0 0 1.4rem; }
+    h2 { font-size: clamp(1.65rem, 3vw, 2.6rem); margin: 0 0 1.15rem; }
+    h3 { font-size: 1.3rem; margin: 0; }
+    p { color: var(--quiet); }
+    .hero { padding-block: clamp(3rem, 9vw, 6rem) 2.5rem; }
+    .hero p { max-width: 36rem; font-size: 1.14rem; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.3rem; margin-block: 1.75rem 2.4rem; }
+    .primary { background: var(--action); color: var(--button-text); border-radius: .35rem; padding: .58rem 1.15rem; font-weight: 650; text-decoration: none; }
+    picture, picture img { display: block; }
+    picture img { width: 100%; height: auto; border: 1px solid var(--rule); border-radius: .6rem; }
+    section + section { border-top: 1px solid var(--rule); padding-block: 2.5rem; }
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
+    .features article { background: var(--panel); border: 1px solid var(--rule); border-radius: .4rem; padding: 1.25rem; }
+    .features p { margin-block: .8rem 0; }
+    footer { border-top: 1px solid var(--rule); }
+  </style>
+</head>
+<body>
+  <header><div class="wrap">
+    <a class="brand" href="./">MarkQuill</a>
+    <nav aria-label="Main"><a href="#features">Features</a><a href="#help">Documentation</a><a href="https://github.com/sarat03/markquill">GitHub</a></nav>
+  </div></header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">Read and write<br>Markdown.</h1>
+      <p>Open local documents, edit them inline or as source, and see the rendered result as you type. Available for Windows, macOS, and Linux.</p>
+      <div class="actions"><a class="primary" href="https://github.com/sarat03/markquill/releases/latest">Download MarkQuill</a><a href="https://github.com/sarat03/markquill#download">Installation guide</a></div>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="screenshot-dark.png">
+        <img src="screenshot-light.png" alt="The MarkQuill desktop editor displaying rendered Markdown" width="2352" height="1632">
+      </picture>
+    </section>
+    <section id="features" aria-labelledby="features-title">
+      <h2 id="features-title">From a quick read to a finished document</h2>
+      <div class="features">
+        <article><h3>Preview</h3><p>Read rendered Markdown with tables, math, and diagrams. Preview a selected file with Space in Windows Explorer or macOS Finder.</p></article>
+        <article><h3>Write</h3><p>Switch between inline editing and Markdown source. Use split preview, folder search, keyboard shortcuts, and local draft recovery.</p></article>
+        <article><h3>Share</h3><p>Export HTML or PDF. Choose a paper size, page orientation, and page numbering from the PDF preview.</p></article>
+      </div>
+    </section>
+    <section id="help" aria-labelledby="help-title">
+      <h2 id="help-title">Documentation</h2>
+      <p>Find <a href="https://github.com/sarat03/markquill#keyboard-shortcuts">keyboard shortcuts</a>, <a href="https://github.com/sarat03/markquill#features">editing and export instructions</a>, and <a href="https://github.com/sarat03/markquill#how-its-built">build instructions</a>.</p>
+    </section>
+  </main>
+  <footer><div class="wrap"><span>MarkQuill</span><a href="https://github.com/sarat03/markquill/blob/main/LICENSE">Open-source license</a></div></footer>
+</body>
+</html>

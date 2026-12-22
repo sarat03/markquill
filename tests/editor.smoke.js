@@ -98,6 +98,8 @@ const path = require('node:path');
           window.lastAsset = msg;
           return {path:'thumb.png'};
         }
+        if (msg.cmd === 'checkLinks') return msg.links.filter(link => link === 'missing.md');
+        if (msg.cmd === 'exportDocx') { window.docxExport = msg; return null; }
         if (msg.cmd !== 'workspace') return null;
         if (msg.action === 'pick') return {recent:['/docs'],pins:[]};
         if (msg.action === 'scan') return {rows:msg.query
@@ -118,6 +120,26 @@ const path = require('node:path');
     await page.fill('#searchFiles','choose');
     await page.click('#files small');
     await page.waitForFunction(()=>getSelection().toString()==='choose this');
+    const palette = page.locator('#jump');
+    for (const opener of ['#commands', '#quick']) {
+      await page.click(opener);
+      await page.fill('#query', 'no-matching-file-zzzz');
+      assert.equal(await page.locator('#query').getAttribute('aria-activedescendant'), null);
+      await page.keyboard.press('Enter');
+      assert(await palette.isVisible());
+      await page.mouse.click(10,10);
+      assert(await palette.isHidden(), 'Backdrop click should cancel ' + opener);
+      assert(await page.locator(opener).evaluate(button => button === document.activeElement));
+      await page.click(opener);
+      await palette.click({position:{x:6,y:20}});
+      assert(await palette.isVisible(), 'Clicking inside the panel should keep it open');
+      await palette.getByRole('button', {name:'Cancel'}).click();
+      assert(await palette.isHidden());
+      await page.click(opener);
+      await page.keyboard.press('Escape');
+      assert(await palette.isHidden());
+      assert.equal(await page.evaluate(() => T().name), 'Test.md');
+    }
     await page.keyboard.press('Control+p');
     await page.fill('#query','Test.md');
     await page.keyboard.press('Enter');
@@ -235,8 +257,69 @@ const path = require('node:path');
     await page.waitForFunction(() => T().value.includes('![draft](thumb.png)'));
     assert.equal(await page.evaluate(() => lastAsset.doc), '/docs/photos.md');
     await page.locator('#doc img[alt=draft]').waitFor();
+    await page.getByRole('button', {name:'Document images'}).click();
+    const secondPicker = page.waitForEvent('filechooser');
+    await page.getByRole('button', {name:'Insert images…'}).click();
+    const pendingPicker = await secondPicker;
+    await page.evaluate(() => load('other.md', '# Other', '', '/docs/other.md'));
+    await pendingPicker.setFiles({name:'other.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg/>')});
+    await page.locator('#ask[open]').waitFor();
+    assert.equal(await page.evaluate(() => lastAsset.doc), '/docs/photos.md');
+    assert.equal(await page.evaluate(() => T().value), '# Other');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => discardDrafts());
+    await page.evaluate(() => load('Phase 4.md','# Section\n\n[Jump](#section)\n\n[Other](#section-1)\n\n[Command](#compare)\n\n[Missing](missing.md)\n\n> [!TIP]\n> Read this.\n\n## Section\n\n## Compare', '', '/docs/phase4.md'));
+    await page.evaluate(() => {
+      store.set('set-github-alerts','true');
+      if (document.body.classList.contains('tree')) toggleTree();
+      return setMode('read');
+    });
+    await page.locator('#doc [data-github-alert=tip]').getByText('Tip', {exact:true}).waitFor();
+    assert.equal(await page.locator('#compare').count(),1);
+    await page.evaluate(() => {
+      for (const heading of document.querySelectorAll('#doc h2')) heading.scrollIntoView = () => window.scrolledTo = heading.textContent;
+    });
+    await page.locator('#doc a[href="#compare"]').click();
+    assert.equal(await page.evaluate(() => window.scrolledTo),'Compare');
+    await page.locator('#doc a[href="#section-1"]').click();
+    assert.equal(await page.evaluate(() => window.scrolledTo),'Section');
+    await page.evaluate(() => checkLocalLinks());
+    await page.waitForFunction(() => $('#linkCheckStatus').textContent === '1 missing target(s).');
+    assert.equal(await page.locator('#linkCheckResults').innerText(),'missing.md');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { changed(T().value + '\nnew line'); compareDocuments(); });
+    assert.match(await page.locator('#compareSummary').innerText(), /\+1 added, −0 removed/);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => exportAs('docx'));
+    assert.equal(await page.evaluate(() => docxExport.name),'Section.docx');
+    await page.evaluate(() => exportAs('pdf'));
+    await page.locator('#xpPreset').selectOption('wide');
+    assert(await page.locator('[data-x=orient][value=landscape]').isChecked());
+    await page.evaluate(() => {
+      $('#xpPreset').value = 'letter';
+      $('#xpPreset').dispatchEvent(new Event('change'));
+      $('#xpGo').click();
+    });
+    await page.waitForFunction(() => !$('#xp').open);
+    assert.match(await page.locator('#pageCss').textContent(), /size:215\.9mm 279\.4mm/);
     await page.evaluate(() => discardDrafts());
     assert.deepEqual(errors,[]);
+    const preview = await context.newPage();
+    await preview.addInitScript(() => {
+      window.QL_MODE = true;
+      window.previewArgs = ['Example.md', '# Preview\n\n- [ ] Read only', ''];
+      window.messages = [];
+      window.__TAURI__ = {core:{invoke: async (_, {msg}) => { window.messages.push(msg.cmd); }}};
+    });
+    await preview.goto(page.url());
+    await preview.locator('#doc h1').getByText('Preview').waitFor({timeout:6000});
+    assert(await preview.locator('#bar').isHidden());
+    assert(await preview.locator('#doc input').isDisabled());
+    await preview.keyboard.press('Control+s');
+    await preview.keyboard.press('Space');
+    await preview.keyboard.press('Escape');
+    assert.deepEqual(await preview.evaluate(() => window.messages), ['dismissPreview','dismissPreview']);
+    await preview.close();
     console.log('Editor smoke passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode=1; });

@@ -1,6 +1,6 @@
 [package]
 name = "markquill"
-version = "0.1.6" # the app version; to release, see the top of .github/workflows/tauri.yml
+version = "1.0.0" # the app version; to release, see the top of .github/workflows/tauri.yml
 edition = "2021"
 description = "Small, fast Markdown viewer and editor"
 license = "GPL-3.0-only"
@@ -29,6 +29,8 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "objc2-app-kit", "WKWebView"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+windows = { version = "0.61", features = ["Win32_System_Com", "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_UI_Accessibility"] }
 webview2-com = "0.38"
 windows-core = "0.61"
 

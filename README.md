@@ -73,8 +73,9 @@ Everything — UI, editing, settings, and export layout — lives in `web/index.
   - **Edit (`⌘2`)**: Inline document editing with a `/` Quick Insert menu (on empty lines for headings, lists, tables, math, diagrams, or mid-line after a space for links, images, inline math, dates).
   - **Source (`⌘3`)**: Raw Markdown editor with Standard, Typewriter (keeps the caret line centered), and Focus (dims everything except the active block) writing modes.
   - **Split preview (`⌘4`)**: Live rendered preview beside Edit or Source (stacks vertically in narrow windows), resizable by dragging or keyboard arrows, with optional *Preview follows editor scrolling* sync.
-- **Offline Rendering Engine**: CommonMark and GFM (tables, task lists, strikethrough, autolinks), footnotes, `[toc]`, `==highlight==`, `^sup^` / `~sub~`, YAML front matter, sanitized HTML, KaTeX math, syntax highlighting, and diagrams via Mermaid (flowchart, sequence, Gantt, etc.), markmap mind maps, and flowchart.js.
+- **Offline Rendering & GitHub-Style Preview**: CommonMark and GFM (tables, task lists, strikethrough, autolinks), footnotes, `[toc]`, `==highlight==`, `^sup^` / `~sub~`, YAML front matter, sanitized HTML, KaTeX math, syntax highlighting, and diagrams via Mermaid (flowchart, sequence, Gantt, etc.), markmap mind maps, and flowchart.js. Enable **GitHub-style preview** in Settings for styled GitHub alerts and GitHub-style heading links in View and Split.
 - **Block & Table Controls**: Click a margin badge (`¶`, `H1`, …) to duplicate, convert, or delete a block, or drag it to reorder. In Edit mode, right-click table cells to insert, move, delete, align, or copy as CSV; navigate cells with `Tab` / `Shift+Tab`; drag cell edges to resize columns; or paste a rectangular spreadsheet selection into an empty paragraph to create a Markdown table.
+- **Compare Documents**: Open **Compare documents** from Commands (`⇧⌘P`) to see line additions and removals against the last saved version or another open tab.
 - **Writing Statistics & Dates**: Live status-bar word count and save feedback (click for characters, paragraphs, selection word count, and reading time at 225 wpm), spell-check toggle, and plain-text date insertion via `/date` or the Insert menu with configurable formats.
 - **Themes & Typography**: Auto, Light, Dark, Paper, Nord, Midnight, and High Contrast themes; independent text and code fonts, font size, line height, page width, tab width, syntax colors, and live custom CSS.
 
@@ -82,13 +83,17 @@ Everything — UI, editing, settings, and export layout — lives in `web/index.
 
 - **Tabs, Windows & Session Restore**: Drag tabs to reorder or pull them out into a new window; double-click a tab to rename the file on disk; restore open files across launches; preserve original line endings (`CRLF`/`LF`) and UTF-8 BOM on save.
 - **Folder Explorer & Search**: Open Explorer (`⌘\`) and folders (`⇧⌘O`) with up to 12 recent folders, pinned documents, document/folder creation, rename/move/trash (using relative paths), and a `.gitignore` toggle (skipping hidden entries, `node_modules`, and `target`). Includes `⌘P` quick open, `⇧⌘P` command palette, Back/Forward tab navigation, and `⇧⌘F` folder text search (including unsaved edits, up to 200 matching lines).
-- **Attachments, Images & Links**: Paste, drop, or attach images and files into `./assets` or `./images` next to the document without overwriting existing files. **Document images** inspects referenced images at fit or actual size, reports dimensions or load failures, and inserts local images. Web links open in your browser, `.md` links open in a tab, and other file links reveal in Finder or Explorer.
+- **Attachments, Images & Link Tools**: Paste, drop, or attach images and files into `./assets` or `./images` next to the document without overwriting existing files. **Document images** inspects referenced images at fit or actual size, reports dimensions or load failures, and inserts local images. **Check local links** verifies same-document headings and, in saved desktop documents, relative file and image path existence (without checking headings inside linked files). Renaming a document from its tab or moving a single file in Explorer updates conventional inline links and reference definitions in open saved tabs, marking affected tabs as edited so you can review or save the changes. Web links open in your browser, `.md` links open in a tab, and other file links reveal in Finder or Explorer.
 - **Auto-Save, Drafts & Version History**: Optional per-file auto-save pauses if the file changes externally on disk (save a copy or refresh from disk). **Recovery drafts** preserve unsaved and untitled work locally in IndexedDB; **Previous versions** keep up to 30 earlier saved texts per path for 7, 30 (default), or 90 days.
-- **Export & Copy**: Export to self-contained HTML, Markdown, or direct-to-file PDF (previewing paginated sheets in A4, Letter, Legal, A3, or A5 with orientation, margins, font size, line height, header, and page numbers, rendered in light colors). Copy as Markdown, rich text, HTML, or plain text.
+- **Export & Copy**:
+  - Export to self-contained **HTML** or **Markdown**, or copy as Markdown, rich text, HTML, or plain text.
+  - **PDF**: Direct-to-file PDF export with **A4 report**, **US Letter report**, and **Landscape table** presets (all values adjustable before export), plus paginated sheet previews in A4, Letter, Legal, A3, or A5 with orientation, margins, font size, line height, header, and page numbers rendered in light colors.
+  - **Word (DOCX)**: The Tauri desktop app supports optional Word export via [Pandoc](https://pandoc.org/installing.html) (install Pandoc, restart MarkQuill, and choose Word from the export menu). Conversion runs with [Pandoc's sandbox](https://pandoc.org/MANUAL.html#option--sandbox) enabled, so images that require file or network access may be omitted.
 
-### macOS Quick Look & Keyboard Shortcuts
+### Quick Look, Windows Preview & Keyboard Shortcuts
 
-- **Finder Quick Look**: Selecting any `.md` file in Finder and pressing Spacebar renders it with the same View-mode pipeline (math, diagrams, highlighted code) via `MarkQuillPreview.appex`. Launch MarkQuill once after installation so macOS registers the extension.
+- **Quick Look on macOS**: Selecting any `.md` file in Finder and pressing Spacebar renders it with the same View-mode pipeline (math, diagrams, highlighted code) via `MarkQuillPreview.appex`. Launch MarkQuill once after installation so macOS registers the extension.
+- **Windows Explorer Preview & System Tray**: With MarkQuill running, select one UTF-8 Markdown file up to 8 MiB in File Explorer and press Space (press Space or Escape to close the read-only preview). **Settings → Windows** controls Spacebar preview and **Show in system tray**; enable the tray to keep preview available after closing the last editor window, with a tray menu to open the editor or quit MarkQuill.
 - **Customizable Shortcuts**: Remap mode, preview, file, search, and tab shortcuts in **Settings → Keyboard shortcuts**. On Windows and Linux, `⌘` maps to `Ctrl` and `⌥` maps to `Alt`.
 
 <details>
@@ -204,6 +209,7 @@ node tests/editor.bench.js
 │   ├── QuickLook/                  # MarkQuillPreview.appex Finder extension
 │   └── build.sh / build-ql.sh      # Swift app & Quick Look build scripts
 ├── tests/                          # Node unit tests, Playwright smoke test, and benchmark
+├── docs/                           # Product page & assets (served via GitHub Pages from /docs)
 ├── Casks/markquill.rb              # Homebrew Cask formula
 └── .github/workflows/tauri.yml     # CI test, multi-OS release build, and launch check
 ```
@@ -214,6 +220,7 @@ node tests/editor.bench.js
 
 ## Contributing & License
 
+- **Product Page**: The product page and its assets live in the [docs directory](docs/), which can be served from the repository's `/docs` folder with GitHub Pages.
 - **Contributing**: Pull requests and bug reports are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Security**: Report vulnerabilities privately per [SECURITY.md](SECURITY.md).
 - **License**: GNU General Public License v3.0 (`GPL-3.0-only`) — see [LICENSE](LICENSE). Copyright © 2026 Sarat. Bundled third-party components keep their own licenses, including [Vditor](https://github.com/Vanessa219/vditor) (MIT, © B3log) in `web/vditor/` along with its bundled math, diagram, and code-highlighting libraries.
