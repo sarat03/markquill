@@ -1,209 +1,219 @@
-# MarkQuill
+<div align="center">
 
-**A small, fast Markdown viewer and editor for macOS, Windows and Linux.**
+<img src="src-tauri/icons/128x128@2x.png" width="96" height="96" alt="MarkQuill logo" />
 
-MarkQuill opens `.md` files in a clean reading view and lets you edit them inline like a document, or as raw Markdown, one shortcut apart. It uses your system's own web engine instead of bundling a browser, so the download is only about **5 MB** on Windows and Linux and **11 MB** on macOS (Quick Look included).
+<h1>MarkQuill</h1>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
-  <img alt="MarkQuill showing a Markdown document with a task list, a table, highlighted code, math and a diagram" src="docs/screenshot-light.png">
-</picture>
+<p>
+  <strong>A small, fast, local-first Markdown viewer and editor for macOS, Windows, and Linux.</strong>
+</p>
 
-| | Typical Electron editor | **MarkQuill** |
+<p>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/sarat03/markquill?style=flat-square" alt="License: GPL-3.0" />
+  </a>
+  <img src="https://img.shields.io/badge/stack-Tauri%20v2%20%C2%B7%20Rust%20%C2%B7%20Vditor%20%C2%B7%20Swift-24292f?style=flat-square" alt="Stack: Tauri v2, Rust, Vditor, Swift" />
+  <img src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-24292f?style=flat-square" alt="Platforms: macOS, Windows, Linux" />
+</p>
+
+<p>
+  <a href="#why-markquill">Why MarkQuill</a> ·
+  <a href="#how-it-works">How It Works</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#security--privacy">Security</a> ·
+  <a href="#build-from-source">Build from Source</a>
+</p>
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+    <img alt="MarkQuill showing a Markdown document with a task list, a table, highlighted code, math, and a diagram" src="docs/screenshot-light.png">
+  </picture>
+</p>
+
+</div>
+
+---
+
+## Why MarkQuill
+
+MarkQuill opens `.md`, `.markdown`, `.mdown`, and `.txt` files in a clean reading view and lets you edit them inline like a document or as raw Markdown, one shortcut apart. Instead of bundling Chromium, it uses your operating system's native web engine (WebKit on macOS, WebView2 on Windows, WebKitGTK on Linux), keeping installers around **5 MB** on Windows and Linux and **11 MB** on macOS (Quick Look included). All math, diagram, and syntax-highlighting engines ship offline inside a zero-framework single-page UI (`web/index.html`) backed by a thin Rust/Tauri v2 shell.
+
+| | MarkQuill | Typical Electron Markdown Editors |
 |---|---|---|
-| Download | Usually 80 MB or more | 5–11 MB |
-| Engine | Bundled Chromium | The one your OS already has (WebKit, WebView2, WebKitGTK) |
-| Works offline | Usually | Always: math, diagrams and code colors are bundled |
-| Quick Look (macOS) | Rarely | Press Space on a `.md` file in Finder to see it rendered |
+| **Footprint & Engine** | ~5–11 MB; uses OS webview (`WKWebView`, `WebView2`, `WebKitGTK`) | Usually 80 MB+; bundles Chromium |
+| **Offline Rendering** | Bundled KaTeX, Mermaid, markmap, flowchart.js, and code highlighting | Often relies on CDN assets or external plugins |
+| **Modes in One Window** | **View**, **Edit**, **Source**, and **Split preview** (`⌘1`–`⌘4`) + Typewriter & Focus modes | Often separates preview and source or lacks inline block editing |
+| **macOS Quick Look** | Bundled `MarkQuillPreview.appex` renders `.md` files on Spacebar in Finder | Rarely included |
+| **Security & File Scope** | Sanitized HTML, Mermaid strict mode, navigation-locked webview, file writes scoped to user-opened/chosen paths | Broad renderer or filesystem access in many Electron apps |
+| **Open Source** | Yes — `GPL-3.0-only`, inspectable and buildable from source | Often proprietary or freemium |
 
-## Download
+---
 
-**macOS** ([Homebrew](https://brew.sh)):
+## How It Works
 
-```bash
-brew tap sarat03/markquill https://github.com/sarat03/markquill
+```mermaid
+flowchart LR
+    Page["Single-Page UI (web/index.html + Bundled Vditor)"] -->|"native.postMessage({cmd, ...})"| Shell["Native Shell (Tauri v2 Rust / Swift App)"]
+    Shell -->|"Scoped Files, Workspace, Clipboard, PDF"| OS["OS WebView & Filesystem (WebKit / WebView2 / WebKitGTK)"]
+    Finder["macOS Finder (Spacebar)"] --> QL["Quick Look Extension (MarkQuillPreview.appex)"]
+    QL --> Page
 ```
 
-```bash
-brew install --cask markquill
-```
+Everything — UI, editing, settings, and export layout — lives in `web/index.html` with plain HTML, CSS, and JavaScript (no frontend framework or bundler). The native shell handles only what a web page cannot (`state`, `open`, `save`, `rename`, `asset`, `export`, `copy`, `print`, `link`, `newWindow`, `closeWindow`, plus Tauri commands for `workspace`, `mtime`, `reload`, `pdf`, and in-app updates).
 
-**Windows** (winget):
-
-```bash
-winget install Sarat.MarkQuill
-```
-
-**Linux**, Debian, Ubuntu or Mint:
-
-```bash
-curl -fL "$(curl -s https://api.github.com/repos/sarat03/markquill/releases/latest | grep -o 'https://[^"]*amd64\.deb')" -o /tmp/markquill.deb && sudo apt install /tmp/markquill.deb
-```
-
-**Linux**, Fedora:
-
-```bash
-sudo dnf install "$(curl -s https://api.github.com/repos/sarat03/markquill/releases/latest | grep -o 'https://[^"]*x86_64\.rpm')"
-```
-
-Or get the installer from [Releases](https://github.com/sarat03/markquill/releases):
-
-| OS | File |
-|---|---|
-| macOS, Apple silicon (M1 and later) | `MarkQuill_x.y.z_mac-m-arm.dmg` |
-| macOS, Intel | `MarkQuill_x.y.z_mac-intel-x64.dmg` |
-| Windows 10/11, x64 | `MarkQuill_x.y.z_win-x64-setup.exe` or `MarkQuill_x.y.z_win-x64.msi` |
-| Windows 11, ARM | `MarkQuill_x.y.z_win-arm-setup.exe` |
-| Linux: Debian 12+, Ubuntu 22.04+, Mint 21+ | `MarkQuill_x.y.z_linux-amd64.deb` |
-| Linux: Fedora | `MarkQuill_x.y.z_linux-x86_64.rpm` |
-
-The builds are not code-signed yet, so the first launch shows a warning:
-- **macOS:** open MarkQuill once; macOS blocks it. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only need to do this once. If macOS says the app "is damaged", run `xattr -dr com.apple.quarantine /Applications/MarkQuill.app` in Terminal, then open it again.
-- **Windows:** on the SmartScreen prompt, click **More info** → **Run anyway**.
-- **Linux:** install with `sudo apt install ./MarkQuill_*.deb` or `sudo dnf install ./MarkQuill-*.rpm`. The package pulls in the system's WebKitGTK.
+---
 
 ## Features
 
-**Quick Look on macOS.** Select a Markdown file in Finder and press Space: it renders with the same page as View mode (math, diagrams, highlighted code), without opening the app. It comes with the app; open MarkQuill once after installing so macOS picks it up.
+### Reading, Writing & Rendering
 
-**Read, edit or write source, one shortcut apart**
-- **View** (⌘1): read and copy. View is read-only by default. Turn on Interactive reading in Settings to tick task boxes. Replace All requires a writing mode.
-- **Edit** (⌘2): inline editing like a document. Type `/` on an empty line for the Quick Insert menu (headings, lists, tables, math, diagrams…), or after a space mid-line for inline items (link, image, inline math, date…).
-- **Source** (⌘3): raw Markdown. Writing modes: Standard, Source, Typewriter (caret line stays centred) and Focus (dims everything but the current block).
-- **Split preview** (⌘4): toggle a live rendered preview beside Edit or Source. In narrow windows the preview sits below the editor. Drag the divider or focus it and press an arrow key to resize the panes. Enable **Preview follows editor scrolling** in Settings to link their positions.
+- **Four Modes, One Shortcut Apart**:
+  - **View (`⌘1`)**: Read-only by default (enable *Interactive reading* in Settings to toggle task checkboxes; Replace All requires a writing mode).
+  - **Edit (`⌘2`)**: Inline document editing with a `/` Quick Insert menu (on empty lines for headings, lists, tables, math, diagrams, or mid-line after a space for links, images, inline math, dates).
+  - **Source (`⌘3`)**: Raw Markdown editor with Standard, Typewriter (keeps the caret line centered), and Focus (dims everything except the active block) writing modes.
+  - **Split preview (`⌘4`)**: Live rendered preview beside Edit or Source (stacks vertically in narrow windows), resizable by dragging or keyboard arrows, with optional *Preview follows editor scrolling* sync.
+- **Offline Rendering Engine**: CommonMark and GFM (tables, task lists, strikethrough, autolinks), footnotes, `[toc]`, `==highlight==`, `^sup^` / `~sub~`, YAML front matter, sanitized HTML, KaTeX math, syntax highlighting, and diagrams via Mermaid (flowchart, sequence, Gantt, etc.), markmap mind maps, and flowchart.js.
+- **Block & Table Controls**: Click a margin badge (`¶`, `H1`, …) to duplicate, convert, or delete a block, or drag it to reorder. In Edit mode, right-click table cells to insert, move, delete, align, or copy as CSV; navigate cells with `Tab` / `Shift+Tab`; drag cell edges to resize columns; or paste a rectangular spreadsheet selection into an empty paragraph to create a Markdown table.
+- **Writing Statistics & Dates**: Live status-bar word count and save feedback (click for characters, paragraphs, selection word count, and reading time at 225 wpm), spell-check toggle, and plain-text date insertion via `/date` or the Insert menu with configurable formats.
+- **Themes & Typography**: Auto, Light, Dark, Paper, Nord, Midnight, and High Contrast themes; independent text and code fonts, font size, line height, page width, tab width, syntax colors, and live custom CSS.
 
-**Welcome screen.** Start writing, open a file or folder, or explore a sample with a table, math and a diagram. The folder-capable desktop app also shows pinned documents and recent folders.
+### Tabs, Workspaces & Export
 
-**Writing statistics.** The status bar shows a live word count and save feedback. Click the count to see characters, paragraphs, the selected word count and estimated reading time at 225 words per minute. Settings includes a spell-check toggle.
+- **Tabs, Windows & Session Restore**: Drag tabs to reorder or pull them out into a new window; double-click a tab to rename the file on disk; restore open files across launches; preserve original line endings (`CRLF`/`LF`) and UTF-8 BOM on save.
+- **Folder Explorer & Search**: Open Explorer (`⌘\`) and folders (`⇧⌘O`) with up to 12 recent folders, pinned documents, document/folder creation, rename/move/trash (using relative paths), and a `.gitignore` toggle (skipping hidden entries, `node_modules`, and `target`). Includes `⌘P` quick open, `⇧⌘P` command palette, Back/Forward tab navigation, and `⇧⌘F` folder text search (including unsaved edits, up to 200 matching lines).
+- **Attachments, Images & Links**: Paste, drop, or attach images and files into `./assets` or `./images` next to the document without overwriting existing files. **Document images** inspects referenced images at fit or actual size, reports dimensions or load failures, and inserts local images. Web links open in your browser, `.md` links open in a tab, and other file links reveal in Finder or Explorer.
+- **Auto-Save, Drafts & Version History**: Optional per-file auto-save pauses if the file changes externally on disk (save a copy or refresh from disk). **Recovery drafts** preserve unsaved and untitled work locally in IndexedDB; **Previous versions** keep up to 30 earlier saved texts per path for 7, 30 (default), or 90 days.
+- **Export & Copy**: Export to self-contained HTML, Markdown, or direct-to-file PDF (previewing paginated sheets in A4, Letter, Legal, A3, or A5 with orientation, margins, font size, line height, header, and page numbers, rendered in light colors). Copy as Markdown, rich text, HTML, or plain text.
 
-**Dates.** Insert today's date from the Insert menu or with `/date`. Pick the format in Settings (2026-09-30, 30/09/2026, 09/30/2026, Sep 30, 2026 and more); it's saved as plain text.
+### macOS Quick Look & Keyboard Shortcuts
 
-**Blocks.** Click the badge in a block's margin (¶, H1…) to duplicate it, turn it into another kind or delete it. Drag the badge to move the block.
+- **Finder Quick Look**: Selecting any `.md` file in Finder and pressing Spacebar renders it with the same View-mode pipeline (math, diagrams, highlighted code) via `MarkQuillPreview.appex`. Launch MarkQuill once after installation so macOS registers the extension.
+- **Customizable Shortcuts**: Remap mode, preview, file, search, and tab shortcuts in **Settings → Keyboard shortcuts**. On Windows and Linux, `⌘` maps to `Ctrl` and `⌥` maps to `Alt`.
 
-**Rendering** (all offline): CommonMark and GFM (tables, task lists, strikethrough, autolinks), footnotes, `[toc]`, `==highlight==`, `^sup^` / `~sub~`, YAML front matter, sanitized HTML, KaTeX math, and diagrams: Mermaid (flowchart, sequence, Gantt…), markmap mind maps and flowchart.js.
+<details>
+<summary><strong>Keyboard Shortcuts Reference</strong></summary>
 
-**Files and tabs**
-- Tabs and windows: drag a tab to reorder it, or out of the window to move it to a new one. Your open files come back on the next launch.
-- Double-click a tab to rename the file on disk.
-- Paste, drop or attach images and files. They are copied into `./assets` (or `./images`) next to the document and never overwrite an existing file.
-- **Document images** in Settings and Commands lists the images referenced by the current document. Inspect each image at fit or actual size, see dimensions or load failures, and insert local images into a saved document.
-- Find & replace, with case-sensitive and regex options.
-- Links: web links open in your browser, links to other Markdown files open in a tab, and links to other files show them in Finder or Explorer.
-- Optional auto-save runs separately for each file on disk. If the saved text changed elsewhere, auto-save pauses. Use Save to save a copy, or refresh to load the disk version.
-- **Recovery drafts** in Settings keeps unsaved work, including untitled documents, in the local webview profile. After an interruption, preview drafts and open them as unsaved copies. Saving or explicitly discarding a document removes its draft.
-- **Previous versions** in Settings shows up to 30 earlier saved texts per file path. Choose 7, 30 (default) or 90 days. Turning history off clears saved versions. Restoring opens a separate copy.
-- Line endings and a BOM are kept on save, so a file from Windows stays a Windows file.
+<br />
 
-Drafts and versions are stored locally in IndexedDB, without additional encryption. Clearing app data removes them. Storage limits and interruptions during a write can prevent recovery. Keep separate backups of important files.
+| Action | Keys | Action | Keys |
+|---|---|---|---|
+| View / Edit / Source | `⌘1` / `⌘2` / `⌘3` | Split preview | `⌘4` |
+| Open… / Open folder | `⌘O` / `⇧⌘O` | Open documents sidebar | `⌘\` |
+| Quick open / Commands | `⌘P` / `⇧⌘P` | Search in folder | `⇧⌘F` |
+| Save / Find & replace | `⌘S` / `⌘F` | Settings | `⌘,` |
+| New tab / Close tab | `⌘T` / `⌘W` | New window | `⌘N` |
+| Next / Previous tab | `Ctrl+Tab` / `Ctrl+⇧Tab` | Focus tab nav / close | Arrow keys, `Home`/`End` / `Delete` |
+| Paragraph / Heading 1–6 *(Edit)* | `⌥⌘0` / `⌥⌘1–6` | Quote *(Edit)* | `⌥⌘Q` |
+| Ordered / Bullet / Task list *(Edit)* | `⌥⇧⌘O` / `U` / `X` | Duplicate / New / Delete block *(Edit)* | `⇧⌘P` / `⇧⌘N` / `⇧⌘D` |
 
-**Export and copy.** Export to HTML (self-contained), PDF or Markdown. PDF export shows the pages as they'll print: pick the paper size (A4, Letter, Legal, A3, A5), orientation, margins, font size, line height, a header and page numbers. The PDF is saved directly, always in light colors. Copy as Markdown, rich text, HTML or plain text.
+</details>
 
-**Appearance.** Auto, Light, Dark, Paper, Nord, Midnight and High Contrast themes. Choose text and code fonts, size, line height, page width, tab width and syntax colors independently. Custom CSS applies live.
+---
 
-### Working with folders
+## First-Run Notes
 
-Open Explorer with ⌘\ and choose **Open folder** (⇧⌘O). The desktop app lists Markdown and text files, remembers expanded folders and keeps 12 recent locations. The folder menu lets you create documents and folders, refresh the listing and toggle Git ignore rules. Hidden entries, node_modules and target directories are skipped. Use the menu beside a name to rename, move or send it to the system trash. Enter paths relative to the open folder. Close affected documents before moving or trashing them.
+> [!IMPORTANT]
+> **Unsigned Local Builds**
+> Local builds and macOS bundles without an Apple Developer ID are ad-hoc signed (`signingIdentity: "-"`):
+> - **macOS**: On first launch, go to **System Settings → Privacy & Security → Open Anyway**. If macOS reports the app as damaged, run `xattr -dr com.apple.quarantine /Applications/MarkQuill.app` in Terminal.
+> - **Windows**: On the SmartScreen prompt, click **More info → Run anyway**.
+> - **Linux**: Ensure system `WebKitGTK 4.1` runtime/development libraries are installed.
 
-- **⌘P** searches open tabs, pinned documents and filenames in the folder. Right-click a saved tab to pin it.
-- **⇧⌘P** opens commands. Use arrows and Enter to choose an action.
-- **⇧⌘F** searches folder text and includes unsaved edits in the current window. Select a result to jump to its line. Results stop at 200 matching lines.
-- Click folder names in the status bar to reveal them in Explorer. Click the filename to copy its path. Use Back and Forward in Commands to revisit open tabs.
+> [!NOTE]
+> **Local Drafts & Version History**
+> Recovery drafts and previous versions are stored locally in the webview profile's IndexedDB without additional encryption. Clearing app data removes them, and storage limits or interrupted writes can prevent recovery — keep separate backups of important files.
 
-In Edit mode, right-click a table cell to insert, move, delete, align or copy as CSV. Tab and Shift+Tab move between cells. Drag a cell’s right edge to adjust its width for the current rendering. Paste a rectangular spreadsheet selection into an empty paragraph to create a Markdown table.
+---
 
-### Keyboard shortcuts
+## Security & Privacy
 
-On Windows and Linux, use **Ctrl** for ⌘, **Alt** for ⌥ and **Shift** for ⇧. The app shows them that way too.
+- **Zero telemetry, offline engines**: MarkQuill collects no telemetry and ships its editor, math, diagram, and syntax engines locally. In-app update checks (**Settings → Install updates**) are user-triggered and verify artifacts against the Minisign public key in [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json).
+- **Sanitized document rendering**: HTML inside Markdown documents is sanitized before display, Mermaid runs in strict mode, and script links, event handlers, and embedded frames are stripped from diagram SVG output.
+- **Scoped file writes & path checks**: The native shell restricts `save`, `rename`, `reload`, `mtime`, and `asset` operations to files you opened or picked in a dialog, and workspace operations block symlinks and path traversal outside the open folder.
+- **Navigation & link isolation**: The webview window cannot navigate away from the bundled app page. Web/email links open in your external browser, `.md` links open in a tab, and other file links reveal in Finder or Explorer without executing.
+- **Vulnerability reporting**: See [SECURITY.md](SECURITY.md) for private disclosure via GitHub Security Advisories.
 
-Open **Keyboard shortcuts** in Settings to change the shortcuts for modes, split preview, opening, saving, finding and tab actions. Use the arrow keys, Home or End on a focused document tab to navigate. Delete closes the focused document tab.
+---
 
-| Action | Keys | | Action | Keys |
-|---|---|---|---|---|
-| View / Edit / Source | ⌘1 / ⌘2 / ⌘3 | | Open… | ⌘O |
-| Save | ⌘S | | Find & replace | ⌘F |
-| New tab / close tab | ⌘T / ⌘W | | New window | ⌘N |
-| Next / previous tab | Ctrl+Tab / Ctrl+⇧Tab | | Open documents sidebar | ⌘\ |
-| Settings | ⌘, | | Paragraph / Heading 1–6 | ⌥⌘0 / ⌥⌘1–6 |
-| Quote | ⌥⌘Q | | Ordered / bullet / task list | ⌥⇧⌘O / U / X |
-| Duplicate block | ⇧⌘P | | New paragraph / delete block | ⇧⌘N / ⇧⌘D |
+## Build from Source
 
-The block shortcuts (headings, quote, lists, duplicate, new paragraph, delete) work in Edit mode.
+### Prerequisites
 
-### Performance benchmark
+- **Rust** stable toolchain ([rustup.rs](https://rustup.rs))
+- **Node.js 18+** (CI runs Node.js 22)
+- Platform dependencies:
+  - **macOS**: Xcode Command Line Tools (also required for the Swift shell & Quick Look extension)
+  - **Windows**: MSVC Build Tools + WebView2
+  - **Linux (Debian/Ubuntu)**:
+    ```bash
+    sudo apt install build-essential file libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
+    ```
 
-Install Microsoft Edge and run `npm install --no-save --package-lock=false playwright-core@1.66.0`, then `node tests/editor.bench.js`. The benchmark prints the browser version, CPU, median and maximum over seven samples per metric. It serves the bundled frontend locally and uses deterministic small and 1 MiB Markdown documents.
-
-On Windows x64 with an Intel Core i5-13420H and headless Edge 159, the median time to the welcome screen was 193 ms. Switching to a small tab took 35 ms, rendering a 1 MiB tab took 1.93 s, Source input reached the next frame in 11 ms, and split preview updated after 155 ms. These browser measurements exclude native startup and disk I/O.
-
-## How it's built
-
-The whole app (UI, editing, settings, export) is **one web page**, `web/index.html`, built on the bundled [Vditor](https://github.com/Vanessa219/vditor) editor. A thin native shell hosts it and does only what a web page can't: file dialogs, reading and writing files, the clipboard, printing and windows.
-
-```
-web/                 The app: index.html (plain HTML/CSS/JS, no framework, no bundler)
-  vditor/            Bundled editor engine: rendering, math, diagrams, code colors
-src-tauri/           Cross-platform shell (Rust + Tauri 2) for macOS, Windows and Linux
-  src/main.rs        The native commands, session restore, file handling
-  tauri.conf.json    App name, identifier, file associations, bundling, updater
-  tauri.macos.conf.json  macOS only: bundles the Quick Look extension, ad-hoc signs the app
-  icons/source/      App icon: SVG sources and build-icons.sh (light and dark on macOS)
-package.json         Tauri CLI scripts: dev, build
-macos/               Mac-only extras (Swift)
-  App/               The original native macOS shell (Cocoa + WKWebView)
-  QuickLook/         Quick Look extension: spacebar in Finder renders with the same page
-  build-ql.sh        Builds the Quick Look extension (used by the Tauri build and build.sh)
-  build.sh           Builds build/MarkQuill.app with Quick Look embedded
-.github/workflows/   CI: tests, build and launch check (Linux per pull request, every OS per release)
-```
-
-The page talks to its shell with `native.postMessage({cmd, ...})` and gets a promise back. There are eleven commands: `state`, `open`, `save`, `rename`, `asset`, `export`, `copy`, `print`, `link`, `newWindow` and `closeWindow`. A new shell only needs to answer these; the page doesn't change. The Tauri shell also answers `version`, `fetchUpdate` and `installUpdate` for in-app updates, and `pdf`, which writes the page boxes straight to a PDF file; the page only uses them when it runs in Tauri.
-
-## Build from source
-
-### Cross-platform app (Tauri)
-
-Needs [Rust](https://rustup.rs) and Node.js 18+. On Linux, also the WebKitGTK dev packages:
-
-```bash
-sudo apt install build-essential file libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
-```
-
-Then:
+### Cross-Platform App (Tauri v2)
 
 ```bash
 npm install
-npm run dev
+npm run dev      # launches MarkQuill_dev with hot-reloadable web/ assets
+npm run build    # outputs platform installers under src-tauri/target/release/bundle/
 ```
 
-`npm run dev` runs the app. `npm run build` creates installers in `src-tauri/target/release/bundle/`. `cargo test` in `src-tauri/` runs the unit tests. The app icon is drawn in `src-tauri/icons/source/` (SVG); after editing it, run `src-tauri/icons/source/build-icons.sh` on a Mac with Xcode to rebuild every icon file.
+On macOS, `npm run build` automatically runs `macos/build-ql.sh` and embeds `MarkQuillPreview.appex` inside the `.app` bundle.
 
-### macOS app with Quick Look (Swift)
-
-Needs the Xcode command line tools:
+### macOS Swift Shell with Quick Look
 
 ```bash
 macos/build.sh
 open build/MarkQuill.app
 ```
 
-This builds `build/MarkQuill.app` with the Quick Look extension embedded. After that, pressing spacebar on a `.md` file in Finder renders it with the same page the app uses. The Tauri build (`npm run build` on a Mac) embeds the same extension.
+### Tests & Benchmarks
 
-### Working on the UI
+```bash
+npm test                                          # Node.js document lifecycle & editing unit tests
+cargo test --manifest-path src-tauri/Cargo.toml   # Rust backend unit tests
+```
 
-Edit `web/index.html` while `npm run dev` is running, then reload the window (right-click → **Reload**). Every shell loads the same file, so a UI change reaches every platform.
+Optional browser smoke and benchmark checks require Microsoft Edge and `playwright-core`:
 
-## Contributing
+```bash
+npm install --no-save --package-lock=false playwright-core
+node tests/editor.smoke.js
+node tests/editor.bench.js
+```
 
-Bug reports, fixes and improvements are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, where things live and what a pull request needs.
+<details>
+<summary><strong>Project Structure</strong></summary>
 
-## Security
+```text
+├── web/                            # Single-page UI (plain HTML/CSS/JS, no bundler)
+│   ├── index.html                  # App shell, editing modes, settings, export
+│   ├── editing.js                  # Block & table editing helpers
+│   ├── workspace.js / .css         # Folder explorer & text search UI
+│   ├── recovery.js / reliability.js # IndexedDB drafts, version history, save lifecycle
+│   ├── polish.js                   # UI interactions & polish
+│   └── vditor/                     # Bundled Vditor editor, KaTeX, Mermaid, markmap, highlighters
+├── src-tauri/                      # Cross-platform Tauri v2 (Rust) native shell
+│   ├── src/main.rs                 # Native command bridge, session restore, PDF export, updater
+│   ├── src/workspace.rs            # Scoped folder traversal, search, file/folder actions
+│   ├── tauri.conf.json             # App metadata, file associations, updater pubkey
+│   ├── tauri.macos.conf.json       # macOS Quick Look embedding & ad-hoc signing
+│   └── icons/source/               # SVG sources & build-icons.sh
+├── macos/                          # macOS-only Swift shell & Quick Look extension
+│   ├── App/                        # Cocoa + WKWebView native shell
+│   ├── QuickLook/                  # MarkQuillPreview.appex Finder extension
+│   └── build.sh / build-ql.sh      # Swift app & Quick Look build scripts
+├── tests/                          # Node unit tests, Playwright smoke test, and benchmark
+├── Casks/markquill.rb              # Homebrew Cask formula
+└── .github/workflows/tauri.yml     # CI test, multi-OS release build, and launch check
+```
 
-Please report security problems privately, not in a public issue. [SECURITY.md](SECURITY.md) explains how, and what MarkQuill does with your files and the network. In short: no telemetry, no network requests of its own, and HTML in documents is sanitized.
+</details>
 
-## License
+---
 
-MarkQuill is free software, licensed under the [GNU General Public License v3.0](LICENSE). You may use, study, share and modify it. If you distribute it, modified or not, you must do so under the GPL-3.0 and make the source code available.
+## Contributing & License
 
-Copyright © 2026 Sarat.
-
-Bundled third-party components keep their own licenses. These include the [Vditor](https://github.com/Vanessa219/vditor) editor (MIT, © B3log) in `web/vditor/`, along with the math, diagram and code-color libraries it ships.
+- **Contributing**: Pull requests and bug reports are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Security**: Report vulnerabilities privately per [SECURITY.md](SECURITY.md).
+- **License**: GNU General Public License v3.0 (`GPL-3.0-only`) — see [LICENSE](LICENSE). Copyright © 2026 Sarat. Bundled third-party components keep their own licenses, including [Vditor](https://github.com/Vanessa219/vditor) (MIT, © B3log) in `web/vditor/` along with its bundled math, diagram, and code-highlighting libraries.
