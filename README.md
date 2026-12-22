@@ -9,11 +9,30 @@
 </p>
 
 <p>
+  <a href="https://github.com/sarat03/markquill/releases/latest">
+    <img src="https://img.shields.io/github/v/release/sarat03/markquill?style=flat-square&color=blue" alt="Latest Release" />
+  </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/github/license/sarat03/markquill?style=flat-square" alt="License: GPL-3.0" />
   </a>
   <img src="https://img.shields.io/badge/stack-Tauri%20v2%20%C2%B7%20Rust%20%C2%B7%20Vditor%20%C2%B7%20Swift-24292f?style=flat-square" alt="Stack: Tauri v2, Rust, Vditor, Swift" />
   <img src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-24292f?style=flat-square" alt="Platforms: macOS, Windows, Linux" />
+</p>
+
+<p>
+  <a href="https://github.com/sarat03/markquill/releases/download/v1.0.0/MarkQuill_1.0.0_mac-m-arm.dmg">
+    <img src="https://img.shields.io/badge/Download_for_macOS-Apple_Silicon-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS Apple Silicon" />
+  </a>
+  <a href="https://github.com/sarat03/markquill/releases/download/v1.0.0/MarkQuill_1.0.0_win-x64-setup.exe">
+    <img src="https://img.shields.io/badge/Download_for_Windows-x64_.exe-0078D6?style=for-the-badge&logo=windows11&logoColor=white" alt="Download for Windows x64 .exe" />
+  </a>
+  <a href="https://github.com/sarat03/markquill/releases/download/v1.0.0/MarkQuill_1.0.0_linux-amd64.deb">
+    <img src="https://img.shields.io/badge/Download_for_Linux-amd64_.deb-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Download for Linux amd64 .deb" />
+  </a>
+</p>
+
+<p>
+  <sub><strong>v1.0.0</strong> · <a href="https://github.com/sarat03/markquill/releases/download/v1.0.0/MarkQuill_1.0.0_mac-intel-x64.dmg">macOS Intel .dmg</a> · <a href="https://github.com/sarat03/markquill/releases/download/v1.0.0/MarkQuill_1.0.0_win-arm-setup.exe">Windows ARM .exe</a> · <a href="https://github.com/sarat03/markquill/releases/download/v1.0.0/MarkQuill_1.0.0_win-x64.msi">Windows .msi</a> · <a href="https://github.com/sarat03/markquill/releases/download/v1.0.0/MarkQuill_1.0.0_linux-x86_64.rpm">Linux .rpm</a> · <a href="#homebrew-macos">Homebrew Cask</a> · <a href="https://github.com/sarat03/markquill/releases">All Releases</a></sub>
 </p>
 
 <p>
@@ -113,6 +132,15 @@ Everything — UI, editing, settings, and export layout — lives in `web/index.
 | Ordered / Bullet / Task list *(Edit)* | `⌥⇧⌘O` / `U` / `X` | Duplicate / New / Delete block *(Edit)* | `⇧⌘P` / `⇧⌘N` / `⇧⌘D` |
 
 </details>
+
+---
+
+## Homebrew (macOS)
+
+```bash
+brew tap sarat03/markquill https://github.com/sarat03/markquill
+brew install --cask markquill
+```
 
 ---
 
